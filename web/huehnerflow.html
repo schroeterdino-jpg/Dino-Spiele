@@ -22,7 +22,7 @@ function rngf(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 
 document.getElementById("home").onclick = () => { location.href = "index.html"; };
 
 // ---------- Speicher
-let SAVE = { unlocked: 1, stars: {}, coins: 100 };
+let SAVE = { unlocked: 1, stars: {}, coins: 100, inv: { bomb: 0, joker: 0 }, chests: {} };
 try { const s = JSON.parse(localStorage.getItem("hf_save") || "null"); if (s) SAVE = Object.assign(SAVE, s); } catch (e) { }
 function save() { try { localStorage.setItem("hf_save", JSON.stringify(SAVE)); } catch (e) { } }
 
@@ -39,7 +39,7 @@ const SFX = {
 };
 
 // ---------- Farben und Pixelbilder
-const PAL = { R: "#ff4d6a", P: "#ff9ec7", Y: "#ffd23a", O: "#ff9a3d", G: "#37c95f", L: "#a6e85b", B: "#4d8dff", C: "#3de0ff", W: "#f4f6ff", S: "#c4cce6", K: "#3b3f5c", N: "#a8693a", T: "#f0c28f", V: "#a66bff", D: "#6a3fb0" };
+const PAL = { R: "#ff4d6a", P: "#ff9ec7", Y: "#ffd23a", O: "#ff9a3d", G: "#37c95f", L: "#a6e85b", B: "#4d8dff", C: "#3de0ff", W: "#f4f6ff", S: "#c4cce6", K: "#3b3f5c", N: "#a8693a", "*": "#ff8ad8", T: "#f0c28f", V: "#a66bff", D: "#6a3fb0" };
 // ---------- Bilder werden gezeichnet und in Würfel umgerechnet
 function raster(n, pal, fn) {
   const SS = 8, u = n * SS, c = document.createElement("canvas"); c.width = c.height = u; const g = c.getContext("2d");
@@ -82,7 +82,7 @@ function levelArt(n) { const i = (n - 1) % DRAW.length; if (!ARTCACHE[i]) { cons
 const S = { state: "title", t: 0, lvPage: 0 };
 let L = null, FX = [], hot = [], shakeT = 0, toast = null;
 const SLOTS = 5, CAP = 5;
-const PU = [{ name: "Platz +", lv: 3, cost: 30 }, { name: "Hand", lv: 5, cost: 40 }, { name: "Mischen", lv: 8, cost: 25 }, { name: "Farbblitz", lv: 11, cost: 60 }];
+const PU = [{ name: "Platz +", lv: 3, cost: 30 }, { name: "Hand", lv: 5, cost: 40 }, { name: "Mischen", lv: 8, cost: 25 }, { name: "Farbblitz", lv: 11, cost: 60 }, { name: "Bombe", lv: 0, cost: 0, item: "bomb" }, { name: "Joker", lv: 0, cost: 0, item: "joker" }];
 function buildLevel(n) {
   const [name, rows] = levelArt(n), r = rngf(n * 104729 + 7), ny = rows.length, nx = Math.max(...rows.map(s => s.length));
   const grid = []; let total = 0; const cnt = {};
@@ -133,7 +133,7 @@ function fire(ch, p, side, cell) {
   else if (side === 2) { ty = cell; if (ty < 0 || ty >= l.ny) return false; for (let x = l.nx - 1; x >= 0; x--) if (l.grid[ty][x] && !l.grid[ty][x].taken) { tx = x; break; } }
   else if (side === 1) { tx = cell; if (tx < 0 || tx >= l.nx) return false; for (let y = 0; y < l.ny; y++) if (l.grid[y][tx] && !l.grid[y][tx].taken) { ty = y; break; } }
   else if (side === 3) { tx = cell; if (tx < 0 || tx >= l.nx) return false; for (let y = l.ny - 1; y >= 0; y--) if (l.grid[y][tx] && !l.grid[y][tx].taken) { ty = y; break; } }
-  if (tx < 0 || ty < 0) return false; const cube = l.grid[ty][tx]; if (cube.c !== ch.col) return false;
+  if (tx < 0 || ty < 0) return false; const cube = l.grid[ty][tx]; if (cube.c !== ch.col && ch.col !== "*") return false;
   cube.taken = true; l.left--; ch.ammo--; ch.kick = .12;
   l.balls.push({ x: p.x, y: p.y, tx: l.bx + (tx + .5) * l.cs, ty: l.by + (ty + .5) * l.cs, t: 0, dur: .11, col: ch.col, cube });
   return true;
@@ -180,6 +180,7 @@ function tip(t) { toast = { t: 0, txt: t }; SFX.no(); }
 function usePU(k) {
   const l = L, q = PU[k]; if (S.state !== "play" || l.n < q.lv) return;
   if (l.pick === k) { l.pick = null; return; } l.pick = null;
+  if (k >= 4) { const it = q.item; if (!(SAVE.inv[it] > 0)) return tip("Kommt aus der Truhe"); if (k === 4) { l.pick = 4; SFX.tap(); } else { const ch = { id: -1, col: "*", ammo: 12, max: 12, st: "lane", x: 0, y: 0, ph: 0, key: 0 }; if (sendToBelt(ch, 200, LANE_Y)) { SAVE.inv[it]--; save(); } } return; }
   if (k === 0 && l.trayUsed) return tip("Schon benutzt");
   if ((SAVE.coins || 0) < q.cost) return tip("Zu wenig Münzen");
   if (k === 0) { l.slots.push(null); l.trayUsed = true; pay(q.cost); SFX.tap(); }
@@ -188,15 +189,27 @@ function usePU(k) {
 }
 function handPick(i, j) { const l = L, ch = l.lanes[i][j]; if (!ch) return; if (sendToBelt(ch, laneX(i), LANE_Y - j * LANE_DY)) { l.lanes[i].splice(j, 1); pay(PU[1].cost); l.pick = null; } }
 function cubeExposed(x, y) { const l = L; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { let xx = x + dx, yy = y + dy, free = true; while (xx >= 0 && xx < l.nx && yy >= 0 && yy < l.ny) { const o = l.grid[yy][xx]; if (o && !o.taken) { free = false; break; } xx += dx; yy += dy; } if (free) return true; } return false; }
-function superPick(px, py) {
-  const l = L, gx = Math.floor((px - l.bx) / l.cs), gy = Math.floor((py - l.by) / l.cs); if (gx < 0 || gy < 0 || gx >= l.nx || gy >= l.ny) return; const c0 = l.grid[gy][gx]; if (!c0 || c0.taken) return tip("Tippe auf einen Würfel");
-  const col = c0.c, hit = []; for (let y = 0; y < l.ny; y++) for (let x = 0; x < l.nx; x++) { const c = l.grid[y][x]; if (c && !c.taken && c.c === col && cubeExposed(x, y)) hit.push([x, y, c]); }
-  for (const [x, y, c] of hit) { c.taken = true; l.left--; l.balls.push({ x: l.bx + (x + .5) * l.cs, y: l.by + (y + .5) * l.cs - 50, tx: l.bx + (x + .5) * l.cs, ty: l.by + (y + .5) * l.cs, t: 0, dur: .12 + Math.random() * .3, col, cube: c }); }
-  let need = hit.length; const take = ch => { const t = Math.min(ch.ammo, need); ch.ammo -= t; need -= t; return ch.ammo <= 0; };
+function reduceAmmo(col, need0) {
+  const l = L; let need = need0;
+ const take = ch => { const t = Math.min(ch.ammo, need); ch.ammo -= t; need -= t; return ch.ammo <= 0; };
   const maxLen = Math.max(0, ...l.lanes.map(a => a.length));
   for (let j = maxLen - 1; j >= 0 && need > 0; j--) for (let i = 0; i < l.lanes.length && need > 0; i++) { const ch = l.lanes[i][j]; if (ch && ch.col === col && take(ch)) l.lanes[i].splice(j, 1); }
   for (let i = 0; i < l.slots.length && need > 0; i++) { const ch = l.slots[i]; if (ch && ch.col === col && take(ch)) l.slots[i] = null; }
   for (const ch of l.belt) { if (need <= 0) break; if (ch.col === col && (ch.st === "belt" || ch.st === "wait" || ch.st === "fly") && take(ch)) { const q = pp(Math.max(0, ch.s || 0)); ch.st = "out"; ch.t = 0; ch.ox = q.x; ch.oy = q.y; } }
+}
+function bombPick(px, py) {
+  const l = L, gx = Math.floor((px - l.bx) / l.cs), gy = Math.floor((py - l.by) / l.cs); if (gx < 0 || gy < 0 || gx >= l.nx || gy >= l.ny) return; const cnt = {}, hit = [];
+  for (let y = gy - 3; y <= gy + 3; y++) for (let x = gx - 3; x <= gx + 3; x++) { if (x < 0 || y < 0 || x >= l.nx || y >= l.ny) continue; const c = l.grid[y][x]; if (c && !c.taken) { hit.push([x, y, c]); cnt[c.c] = (cnt[c.c] || 0) + 1; } }
+  if (!hit.length) return tip("Dort sind keine Würfel");
+  for (const [x, y, c] of hit) { c.taken = true; l.left--; l.balls.push({ x: l.bx + (x + .5) * l.cs, y: l.by + (y + .5) * l.cs - 40, tx: l.bx + (x + .5) * l.cs, ty: l.by + (y + .5) * l.cs, t: 0, dur: .1 + Math.random() * .25, col: c.c, cube: c }); }
+  for (const col in cnt) reduceAmmo(col, cnt[col]);
+  SAVE.inv.bomb--; save(); l.pick = null; shakeT = .25; SFX.win();
+}
+function superPick(px, py) {
+  const l = L, gx = Math.floor((px - l.bx) / l.cs), gy = Math.floor((py - l.by) / l.cs); if (gx < 0 || gy < 0 || gx >= l.nx || gy >= l.ny) return; const c0 = l.grid[gy][gx]; if (!c0 || c0.taken) return tip("Tippe auf einen Würfel");
+  const col = c0.c, hit = []; for (let y = 0; y < l.ny; y++) for (let x = 0; x < l.nx; x++) { const c = l.grid[y][x]; if (c && !c.taken && c.c === col && cubeExposed(x, y)) hit.push([x, y, c]); }
+  for (const [x, y, c] of hit) { c.taken = true; l.left--; l.balls.push({ x: l.bx + (x + .5) * l.cs, y: l.by + (y + .5) * l.cs - 50, tx: l.bx + (x + .5) * l.cs, ty: l.by + (y + .5) * l.cs, t: 0, dur: .12 + Math.random() * .3, col, cube: c }); }
+  reduceAmmo(col, hit.length);
   pay(PU[3].cost); l.pick = null; SFX.win();
 }
 function puIcon(k, x, y) {
@@ -204,23 +217,40 @@ function puIcon(k, x, y) {
   if (k === 0) { for (let i = -1; i <= 1; i++) { cx.fillRect(i * 9 - 3.5, 3, 7, 8); } cx.fillStyle = "#ffd23a"; cx.beginPath(); cx.arc(0, -6, 7, 0, TAU); cx.fill(); cx.strokeStyle = "#5b3fb0"; cx.lineWidth = 2.4; cx.beginPath(); cx.moveTo(-3.5, -6); cx.lineTo(3.5, -6); cx.moveTo(0, -9.5); cx.lineTo(0, -2.5); cx.stroke(); }
   else if (k === 1) { cx.beginPath(); cx.moveTo(-6, -11); cx.lineTo(-6, 9); cx.lineTo(-1.5, 5); cx.lineTo(2, 13); cx.lineTo(5.5, 11.5); cx.lineTo(2, 4); cx.lineTo(8, 4); cx.closePath(); cx.fill(); }
   else if (k === 2) { cx.beginPath(); cx.moveTo(-10, -7); cx.lineTo(9, 7); cx.moveTo(-10, 7); cx.lineTo(9, -7); cx.stroke(); cx.beginPath(); cx.moveTo(4, 8); cx.lineTo(10, 8); cx.lineTo(10, 2); cx.moveTo(4, -8); cx.lineTo(10, -8); cx.lineTo(10, -2); cx.stroke(); }
+  else if (k === 4) { cx.fillStyle = "#1c1744"; cx.beginPath(); cx.arc(0, 4, 9, 0, TAU); cx.fill(); cx.fillStyle = "rgba(255,255,255,.5)"; cx.beginPath(); cx.arc(-3, 1, 2.5, 0, TAU); cx.fill(); cx.strokeStyle = "#fff"; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(4, -3); cx.quadraticCurveTo(8, -9, 11, -8); cx.stroke(); cx.fillStyle = "#ffd23a"; cx.beginPath(); cx.arc(11, -8, 3, 0, TAU); cx.fill(); }
+  else if (k === 5) { cx.lineWidth = 3; ["#ff4d6a", "#ffd23a", "#37c95f", "#4d8dff"].forEach((h, i) => { cx.strokeStyle = h; cx.beginPath(); cx.arc(0, 10, 18 - i * 4.5, Math.PI, TAU); cx.stroke(); }); }
   else { cx.fillStyle = "#ffd23a"; cx.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 5 : 12, a = -Math.PI / 2 + i * Math.PI / 5; i ? cx.lineTo(Math.cos(a) * r, Math.sin(a) * r) : cx.moveTo(Math.cos(a) * r, Math.sin(a) * r); } cx.closePath(); cx.fill(); }
   cx.restore();
 }
 function drawPU() {
-  const l = L, W = 86, H = 52, Y = 736, X0 = 16, GAP = 8; cx.textAlign = "center";
-  for (let k = 0; k < 4; k++) {
-    const q = PU[k], X = X0 + k * (W + GAP), locked = l.n < q.lv, can = !locked && (SAVE.coins || 0) >= q.cost && !(k === 0 && l.trayUsed), act = l.pick === k;
-    cx.globalAlpha = locked ? .5 : can ? 1 : .6; cx.fillStyle = act ? "#ffd23a" : locked ? "rgba(30,15,110,.45)" : "rgba(255,255,255,.22)"; cx.strokeStyle = act ? "#fff" : locked ? "rgba(255,255,255,.2)" : "rgba(255,255,255,.7)"; cx.lineWidth = 2; rr(X, Y, W, H, 12); cx.fill(); cx.stroke();
-    if (locked) { cx.fillStyle = "#fff"; cx.font = "900 15px Arial"; cx.fillText("Lv " + q.lv, X + W / 2, Y + 24); cx.font = "10px Arial"; cx.fillText(q.name, X + W / 2, Y + 41); }
-    else { puIcon(k, X + 22, Y + 26); cx.fillStyle = act ? "#2a2260" : "#fff"; cx.font = "bold 10px Arial"; cx.textAlign = "center"; cx.fillText(q.name, X + 58, Y + 22);
-      if (k === 0 && l.trayUsed) { cx.font = "bold 10px Arial"; cx.fillText("benutzt", X + 58, Y + 40); } else { cx.fillStyle = "#ffd23a"; cx.beginPath(); cx.arc(X + 47, Y + 37, 5, 0, TAU); cx.fill(); cx.strokeStyle = "#b8860b"; cx.lineWidth = 1.2; cx.stroke(); cx.fillStyle = act ? "#2a2260" : "#fff"; cx.font = "bold 13px Arial"; cx.textAlign = "left"; cx.fillText(q.cost, X + 56, Y + 42); cx.textAlign = "center"; } }
+  const l = L, W = 56, H = 54, Y = 734, GAP = 5, X0 = (400 - (6 * W + 5 * GAP)) / 2; cx.textAlign = "center";
+  for (let k = 0; k < 6; k++) {
+    const q = PU[k], X = X0 + k * (W + GAP), item = !!q.item, have = item ? SAVE.inv[q.item] : 0, locked = item ? false : l.n < q.lv, can = item ? have > 0 : !locked && (SAVE.coins || 0) >= q.cost && !(k === 0 && l.trayUsed), act = l.pick === k;
+    cx.globalAlpha = locked ? .5 : can ? 1 : .55; cx.fillStyle = act ? "#ffd23a" : locked ? "rgba(30,15,110,.45)" : "rgba(255,255,255,.22)"; cx.strokeStyle = act ? "#fff" : locked ? "rgba(255,255,255,.2)" : item && have ? "#ffd23a" : "rgba(255,255,255,.7)"; cx.lineWidth = 2; rr(X, Y, W, H, 12); cx.fill(); cx.stroke();
+    if (locked) { cx.fillStyle = "#fff"; cx.font = "900 15px Arial"; cx.fillText("Lv " + q.lv, X + W / 2, Y + 26); cx.font = "9px Arial"; cx.fillText(q.name, X + W / 2, Y + 43); }
+    else { puIcon(k, X + W / 2, Y + 15); cx.fillStyle = act ? "#2a2260" : "#fff"; cx.font = "bold 9px Arial"; cx.textAlign = "center"; cx.fillText(q.name, X + W / 2, Y + 33);
+      if (item) { cx.font = "bold 12px Arial"; cx.fillText(have > 0 ? "×" + have : "Truhe", X + W / 2, Y + 47); }
+      else if (k === 0 && l.trayUsed) { cx.font = "bold 10px Arial"; cx.fillText("benutzt", X + W / 2, Y + 47); } else { cx.fillStyle = "#ffd23a"; cx.beginPath(); cx.arc(X + 17, Y + 43, 4.5, 0, TAU); cx.fill(); cx.strokeStyle = "#b8860b"; cx.lineWidth = 1.2; cx.stroke(); cx.fillStyle = act ? "#2a2260" : "#fff"; cx.font = "bold 12px Arial"; cx.textAlign = "left"; cx.fillText(q.cost, X + 25, Y + 47); cx.textAlign = "center"; } }
     cx.globalAlpha = 1; if (!locked) hot.push({ x: X, y: Y, w: W, h: H, fn: () => usePU(k) });
   }
 }
+function openChest() {
+  const l = L; if (!l.chest || l.opened) return; const k = l.n / 5; let r;
+  if (k === 1) r = { bomb: 2, joker: 0, coins: 60 }; else if (k === 2) r = { bomb: 0, joker: 2, coins: 60 }; else { const a = Math.random() < .5; r = { bomb: a ? 2 : 1, joker: a ? 1 : 2, coins: 60 + l.n * 2 }; }
+  SAVE.inv.bomb += r.bomb; SAVE.inv.joker += r.joker; SAVE.coins += r.coins; SAVE.chests[l.n] = 1; l.opened = true; l.reward = r; save(); SFX.win();
+  for (let i = 0; i < 40; i++) FX.push({ x: 200 + rnd(-60, 60), y: 470, vx: rnd(-120, 120), vy: rnd(-260, -60), g: 400, r: R() * 6, vr: rnd(-8, 8), life: 1.2, t: 0, c: ["#ffd23a", "#ff8ad8", "#4de8ff", "#6bff9a"][i % 4], sq: rnd(4, 8) });
+}
+function drawChest(x, y, open) {
+  cx.save(); cx.translate(x, y); if (open) { const g = cx.createRadialGradient(0, -10, 5, 0, -10, 80); g.addColorStop(0, "rgba(255,230,120,.9)"); g.addColorStop(1, "rgba(255,230,120,0)"); cx.fillStyle = g; cx.fillRect(-90, -90, 180, 160); }
+  cx.fillStyle = "#8a5322"; cx.strokeStyle = "#3a210c"; cx.lineWidth = 3; rr(-44, -8, 88, 48, 8); cx.fill(); cx.stroke();
+  cx.fillStyle = "#ffd23a"; cx.fillRect(-6, -8, 12, 48); cx.fillRect(-44, 10, 88, 6);
+  if (open) { cx.save(); cx.translate(-44, -8); cx.rotate(-.9); cx.fillStyle = "#a66b2d"; rr(0, -30, 88, 30, 8); cx.fill(); cx.stroke(); cx.fillStyle = "#ffd23a"; cx.fillRect(40, -30, 12, 30); cx.restore(); }
+  else { cx.fillStyle = "#a66b2d"; rr(-44, -36, 88, 32, 10); cx.fill(); cx.stroke(); cx.fillStyle = "#ffd23a"; cx.fillRect(-6, -36, 12, 32); cx.fillStyle = "#3a210c"; cx.beginPath(); cx.arc(0, -4, 5, 0, TAU); cx.fill(); }
+  cx.restore();
+}
 function win() {
   const l = L, stars = l.maxSlots <= 2 ? 3 : l.maxSlots <= 4 ? 2 : 1; const old = SAVE.stars[l.n] || 0; SAVE.stars[l.n] = Math.max(old, stars); l.stars = stars; l.gain = (old ? 10 : 20) + stars * 10; SAVE.coins = (SAVE.coins || 0) + l.gain; if (l.n + 1 > SAVE.unlocked && l.n < NLEV) SAVE.unlocked = l.n + 1; save();
-  S.state = "win"; l.over = 0; SFX.win(); for (let i = 0; i < 70; i++) FX.push({ x: 200 + rnd(-170, 170), y: -10, vx: rnd(-30, 30), vy: rnd(40, 160), g: 120, r: R() * 6, vr: rnd(-6, 6), life: 2.2, t: 0, c: Object.values(PAL)[Math.floor(R() * 9)], sq: rnd(4, 8) });
+  S.state = "win"; l.over = 0; l.chest = l.n % 5 === 0 && !SAVE.chests[l.n]; l.opened = false; SFX.win(); for (let i = 0; i < 70; i++) FX.push({ x: 200 + rnd(-170, 170), y: -10, vx: rnd(-30, 30), vy: rnd(40, 160), g: 120, r: R() * 6, vr: rnd(-6, 6), life: 2.2, t: 0, c: Object.values(PAL)[Math.floor(R() * 9)], sq: rnd(4, 8) });
 }
 function lose() { if (S.state !== "play") return; S.state = "lose"; L.over = 0; SFX.lose(); shakeT = .5; }
 
@@ -235,7 +265,7 @@ function bgDraw() {
 function chick(x, y, sz, col, ammo, o = {}) {
   cx.save(); cx.translate(x, y); const dir = o.dir || 1; if (o.alpha !== undefined) cx.globalAlpha = o.alpha;
   const bob = Math.sin((o.ph || 0)) * 1.6 * (o.bob ? 1 : 0), k = sz / 44; cx.scale(k * dir, k); cx.translate(0, bob);
-  const c = o.mystery ? "#8f86c9" : PAL[col], dark = "#2a2260";
+  let c = o.mystery ? "#8f86c9" : PAL[col]; const dark = "#2a2260"; if (col === "*") { c = cx.createLinearGradient(-20, -14, 20, 20); ["#ff4d6a", "#ffd23a", "#37c95f", "#4d8dff", "#a66bff"].forEach((h, i) => c.addColorStop(i / 4, h)); }
   cx.fillStyle = "rgba(20,10,70,.3)"; cx.beginPath(); cx.ellipse(0, 21, 17, 5, 0, 0, TAU); cx.fill();
   cx.strokeStyle = "#ff9a3d"; cx.lineWidth = 3.4; cx.lineCap = "round"; cx.beginPath(); cx.moveTo(-6, 13); cx.lineTo(-7, 21); cx.moveTo(6, 13); cx.lineTo(7, 21); cx.stroke();
   cx.strokeStyle = dark; cx.lineWidth = 2.6; cx.lineJoin = "round";
@@ -290,7 +320,7 @@ function drawPlay() {
   cx.fillStyle = "rgba(255,255,255,.7)"; cx.font = "bold 12px Arial"; cx.textAlign = "center"; cx.fillText("Warteplätze", 200, 668);
   for (let i = 0; i < l.slots.length; i++) { const p = slotPos(i), sw = slotW(); cx.fillStyle = "rgba(30,15,110,.35)"; cx.strokeStyle = l.slots[i] ? "#ffd23a" : "rgba(255,255,255,.35)"; cx.lineWidth = 2; rr(p.x - sw / 2, p.y - 27, sw, 54, 12); cx.fill(); cx.stroke();
     const ch = l.slots[i]; if (ch) { hot.push({ x: p.x - sw / 2, y: p.y - 27, w: sw, h: 54, fn: () => tapSlot(i) }); if (ch.st === "fly2") { const k = Math.min(1, ch.t / ch.dur), e = k * k * (3 - 2 * k); chick(ch.fx + (p.x - ch.fx) * e, ch.fy + (p.y - ch.fy) * e - Math.sin(k * Math.PI) * 40, 38, ch.col, ch.ammo, { ph: ch.ph, bob: 1 }); } else chick(p.x, p.y + 2, 38, ch.col, ch.ammo, { ph: ch.ph, bob: 1 }); } }
-  drawPU(); if (l.pick === 3) hot.push({ x: l.bx, y: l.by, w: l.bw, h: l.bh, fn: (px, py) => superPick(px, py) });
+  drawPU(); if (l.pick === 3 || l.pick === 4) hot.push({ x: l.bx, y: l.by, w: l.bw, h: l.bh, fn: (px, py) => l.pick === 3 ? superPick(px, py) : bombPick(px, py) });
   // Teilchen
   for (const f of FX) { cx.save(); cx.globalAlpha = Math.max(0, 1 - f.t / f.life); cx.translate(f.x, f.y); cx.rotate(f.r); cx.fillStyle = f.c; cx.fillRect(-f.sq / 2, -f.sq / 2, f.sq, f.sq); cx.restore(); }
   cx.restore();
@@ -298,7 +328,7 @@ function drawPlay() {
   cx.fillStyle = "rgba(30,15,100,.55)"; cx.fillRect(0, 0, 400, 72); cx.fillStyle = "#fff"; cx.font = "900 17px Arial"; cx.textAlign = "left"; cx.fillText("Level " + l.n, 12, 26);
   cx.fillStyle = "#ffd23a"; cx.beginPath(); cx.arc(106, 20, 7, 0, TAU); cx.fill(); cx.strokeStyle = "#b8860b"; cx.lineWidth = 1.5; cx.stroke(); cx.fillStyle = "#fff"; cx.font = "900 15px Arial"; cx.fillText(SAVE.coins || 0, 118, 26);
   cx.fillStyle = "#ffe14d"; cx.font = "bold 12px Arial"; cx.fillText("Band " + l.belt.length + "/" + CAP, 176, 25);
-  if (l.pick || l.hint) { cx.fillStyle = "#ffd23a"; rr(10, 44, 270, 22, 11); cx.fill(); cx.fillStyle = "#2a2260"; cx.font = "bold 12px Arial"; cx.textAlign = "center"; cx.fillText(l.pick === 1 ? "Tippe ein Huhn aus einer Reihe" : l.pick === 3 ? "Tippe eine Farbe im Bild" : "Tippe das vorderste Huhn unten an!", 145, 59); }
+  if (l.pick || l.hint) { cx.fillStyle = "#ffd23a"; rr(10, 44, 270, 22, 11); cx.fill(); cx.fillStyle = "#2a2260"; cx.font = "bold 12px Arial"; cx.textAlign = "center"; cx.fillText(l.pick === 1 ? "Tippe ein Huhn aus einer Reihe" : l.pick === 4 ? "Tippe die Stelle für die Bombe" : l.pick === 3 ? "Tippe eine Farbe im Bild" : "Tippe das vorderste Huhn unten an!", 145, 59); }
   else { const pr = 1 - l.left / l.total; cx.fillStyle = "rgba(255,255,255,.18)"; rr(12, 50, 150, 11, 6); cx.fill(); cx.fillStyle = "#6bff9a"; rr(12, 50, Math.max(8, 150 * pr), 11, 6); cx.fill(); cx.fillStyle = "#fff"; cx.font = "bold 11px Arial"; cx.textAlign = "left"; cx.fillText(l.left + " Würfel übrig", 170, 60); }
   btn(296, 44, 46, 24, "⟲", "#ffffff", () => buildLevel(l.n), 15); btn(348, 44, 46, 24, l.fast ? "▶▶" : "▶", l.fast ? "#ffd23a" : "#ffffff", () => { l.fast = !l.fast; }, 13);
   if (toast) { cx.fillStyle = "rgba(255,70,90,.92)"; rr(100, 76, 200, 28, 14); cx.fill(); cx.fillStyle = "#fff"; cx.font = "bold 14px Arial"; cx.textAlign = "center"; cx.fillText(toast.txt, 200, 95); }
@@ -318,10 +348,12 @@ function drawLevels() {
 }
 function drawOver() {
   const l = L; cx.fillStyle = "rgba(24,12,80,.8)"; cx.fillRect(0, 0, 400, 800);
-  if (S.state === "win") { const k = Math.min(1, l.over / .4); neonText("GESCHAFFT!", 200, 230, 46 * (.7 + .3 * k), "#ffd23a"); for (let i = 0; i < 3; i++) { const a = Math.min(1, Math.max(0, (l.over - .3 - i * .25) / .25)); cx.save(); cx.translate(140 + i * 60, 320); cx.scale(.5 + a * .5, .5 + a * .5); cx.globalAlpha = a; cx.fillStyle = i < l.stars ? "#ffd23a" : "rgba(255,255,255,.25)"; cx.font = "54px Arial"; cx.textAlign = "center"; cx.fillText("★", 0, 0); cx.restore(); }
-    { const nu = PU.findIndex(q => q.lv === l.n + 1); cx.fillStyle = "#ffd23a"; cx.font = "bold 14px Arial"; cx.textAlign = "center"; cx.fillText("+" + l.gain + " Münzen", 200, 366); if (nu >= 0) cx.fillText("Neu im nächsten Level: " + PU[nu].name + "!", 200, 388); }
-    cx.fillStyle = "#e0d9ff"; cx.font = "14px Arial"; cx.textAlign = "center"; cx.fillText(l.stars === 3 ? "Perfekt! Kaum Warteplätze gebraucht." : l.stars === 2 ? "Gut! Weniger Warteplätze = 3 Sterne." : "Geschafft! Plane weiter voraus.", 200, 414);
-    btn(60, 440, 280, 58, l.n < NLEV ? "WEITER" : "Zum Titel", "#6bff9a", () => { if (l.n < NLEV) buildLevel(l.n + 1); else S.state = "title"; }); btn(60, 510, 134, 46, "Nochmal", "#ffe14d", () => buildLevel(l.n), 18); btn(206, 510, 134, 46, "Levels", "#b46bff", () => { S.state = "levels"; }, 18); }
+  if (S.state === "win") { const k = Math.min(1, l.over / .4); neonText("GESCHAFFT!", 200, 190, 46 * (.7 + .3 * k), "#ffd23a"); for (let i = 0; i < 3; i++) { const a = Math.min(1, Math.max(0, (l.over - .3 - i * .25) / .25)); cx.save(); cx.translate(140 + i * 60, 270); cx.scale(.5 + a * .5, .5 + a * .5); cx.globalAlpha = a; cx.fillStyle = i < l.stars ? "#ffd23a" : "rgba(255,255,255,.25)"; cx.font = "54px Arial"; cx.textAlign = "center"; cx.fillText("★", 0, 0); cx.restore(); }
+    { const nu = PU.findIndex(q => q.lv === l.n + 1); cx.fillStyle = "#ffd23a"; cx.font = "bold 14px Arial"; cx.textAlign = "center"; cx.fillText("+" + l.gain + " Münzen", 200, 312); if (nu >= 0) cx.fillText("Neu im nächsten Level: " + PU[nu].name + "!", 200, 332); }
+    cx.fillStyle = "#e0d9ff"; cx.font = "14px Arial"; cx.textAlign = "center"; cx.fillText(l.stars === 3 ? "Perfekt! Kaum Warteplätze gebraucht." : l.stars === 2 ? "Gut! Weniger Warteplätze = 3 Sterne." : "Geschafft! Plane weiter voraus.", 200, 358);
+    let by = 440;
+    if (l.chest) { drawChest(200, 466, l.opened); if (!l.opened) { cx.fillStyle = "#fff"; cx.font = "bold 15px Arial"; cx.fillText("Du hast eine Truhe gewonnen!", 200, 392); btn(60, 530, 280, 58, "TRUHE ÖFFNEN", "#ffd23a", openChest); by = -1; } else { const r = l.reward, t = []; t.push("+" + r.coins + " Münzen"); if (r.bomb) t.push(r.bomb + "× Bombe"); if (r.joker) t.push(r.joker + "× Joker"); cx.fillStyle = "#ffd23a"; cx.font = "900 17px Arial"; cx.fillText(t.join("  ·  "), 200, 538); by = 556; } }
+    if (by > 0) { btn(60, by, 280, 58, l.n < NLEV ? "WEITER" : "Zum Titel", "#6bff9a", () => { if (l.n < NLEV) buildLevel(l.n + 1); else S.state = "title"; }); btn(60, by + 70, 134, 46, "Nochmal", "#ffe14d", () => buildLevel(l.n), 18); btn(206, by + 70, 134, 46, "Levels", "#b46bff", () => { S.state = "levels"; }, 18); } }
   else { neonText("ALLES VOLL!", 200, 250, 44, "#ff4da6"); cx.fillStyle = "#e0d9ff"; cx.font = "15px Arial"; cx.textAlign = "center"; cx.fillText("Kein Warteplatz mehr frei.", 200, 300); cx.fillText("Schicke Hühner, die zu den sichtbaren", 200, 324); cx.fillText("Würfeln passen, und halte Plätze frei.", 200, 346);
     btn(60, 390, 280, 58, "NOCHMAL", "#6bff9a", () => buildLevel(l.n)); btn(60, 462, 280, 48, "Levels", "#b46bff", () => { S.state = "levels"; }, 18); }
 }
@@ -338,6 +370,6 @@ window.pjBack = function () { if (S.state === "play" && L && L.pick) { L.pick = 
 let last = performance.now();
 function frame(t) { const dt = Math.min(.05, (t - last) / 1000); last = t; update(dt); render(); requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
-window.__hf = { PU, usePU, handPick, superPick, S, get L() { return L; }, buildLevel, tapLane, tapSlot, update, render, SAVE, NLEV, PAL };
+window.__hf = { openChest, bombPick, reduceAmmo, PU, usePU, handPick, superPick, S, get L() { return L; }, buildLevel, tapLane, tapSlot, update, render, SAVE, NLEV, PAL };
 </script>
 </body></html>
