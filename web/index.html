@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Dino Spiele</title>
+<style>
+html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 0,#244a6b,#0b1620);color:#fff;font-family:system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+.wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
+h1{margin:0 0 4px;font-size:clamp(28px,7vh,52px);color:#6dff7a;text-shadow:0 0 18px rgba(80,255,110,.55);letter-spacing:2px}
+.sub{font-size:clamp(12px,3vh,16px);color:#cfd8e3;margin-bottom:clamp(6px,2vh,14px)}
+.row{display:flex;flex-wrap:wrap;gap:clamp(12px,3vw,26px);width:min(960px,96vw);justify-content:center}
+.tile{flex:0 0 calc(31% - 22px);background:#14283a;border:3px solid #6dff7a;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.tile:active{transform:scale(.97)}
+.tile img{display:block;width:100%;aspect-ratio:600/170;object-fit:cover}
+.tile div{padding:clamp(6px,1.6vh,12px);text-align:center;font-weight:bold;font-size:clamp(12px,3.2vh,19px);background:linear-gradient(#1d3a52,#14283a)}
+.tile small{display:block;font-weight:normal;font-size:clamp(10px,2.2vh,13px);color:#a9bccd}
+.nf{margin-top:12px;font-size:12px;color:#8aa0b4}
+#quit{position:fixed;right:calc(12px + env(safe-area-inset-right));top:12px;height:40px;padding:0 16px;border-radius:20px;border:2px solid #fff;background:#d94b4b;color:#fff;font:bold 16px Arial}
+#upd,#ask{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6);z-index:5}
+.box{background:#1d2b38;color:#fff;border:2px solid #6dff7a;border-radius:14px;padding:16px 20px;max-width:70%;text-align:center}
+#u-bar{height:10px;background:#444;border-radius:5px;margin:10px 0;display:none}#u-fill{height:10px;background:#6dff7a;border-radius:5px;width:0}
+.brow{display:flex;gap:10px;justify-content:center;margin-top:10px}.brow button{font-size:18px;padding:10px 18px;border-radius:10px;border:0;background:#6dff7a;font-weight:bold}
+</style></head><body>
+<div class="wrap"><h1>DINO SPIELE</h1><div class="sub">Such dir ein Spiel aus</div>
+<div class="row">
+<div class="tile" data-go="lagerrunner.html" id="t-lode" style="display:none"><img src="lagerrunner-kachel.png" alt=""><div>Lager-Läufer<small>Paletten graben und sammeln</small></div></div>
+<div class="tile" data-go="kinder/index.html"><img src="kinder/rpg-town.png" alt=""><div>Isabels Spielewelt<small>Pixel Jump, Squishies, Kart, Café …</small></div></div>
+<div class="tile" data-go="sigitas/index.html"><img src="sigitas/ozansprung-kachel.jpg" alt=""><div>Sigitas<small>Lager, Ozan, Golf · 18+</small></div></div>
+<div class="tile" data-go="hubert/index.html"><img src="hubert/hubert-kachel.png" alt=""><div>Hubert &amp; Co<small>Hubert, Puffi, Peru, Pacman</small></div></div>
+<div class="tile" data-go="conrad/index.html"><img src="conrad/ink-kachel.png" alt=""><div>Conrad Ink<small>Ink, Shooter, Turbo, Flug</small></div></div>
+</div><div class="nf" id="ver">Alle Spiele in einer App</div></div>
+<button id="quit">⏻ Beenden</button>
+<div id="ask"><div class="box">Dino Spiele beenden?<div class="brow"><button id="no">Nein</button><button id="yes">Ja</button></div></div></div>
+<div id="upd"><div class="box"><div id="u-txt"></div><div id="u-bar"><div id="u-fill"></div></div>
+<div class="brow" id="u-row"><button id="u-yes">Installieren</button><button id="u-no">Später</button></div></div></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+document.querySelectorAll(".tile").forEach(t => t.onclick = () => { location.href = t.dataset.go; });
+fetch("lagerrunner.html", { method: "HEAD" }).then(r => { if (r.ok) $("t-lode").style.display = ""; }).catch(() => { });
+$("quit").onclick = () => { $("ask").style.display = "flex"; };
+$("no").onclick = () => { $("ask").style.display = "none"; };
+$("yes").onclick = () => { if (window.PJ && PJ.beenden) PJ.beenden(); else { $("ask").style.display = "none"; window.close(); } };
+const U = $("upd");
+function uShow(txt, bar, btns) { $("u-txt").textContent = txt; $("u-bar").style.display = bar ? "block" : "none"; $("u-row").style.display = btns ? "flex" : "none"; U.style.display = "flex"; }
+window.pjUpdate = function (st, x) {
+  if (st === "neu") uShow("Es gibt eine neue Version " + x + "! Jetzt installieren?", false, true);
+  else if (st === "laedt") { uShow("Update wird geladen … " + x + " %", true, false); $("u-fill").style.width = x + "%"; }
+  else if (st === "installiert") uShow("Gleich fragt Android: bitte auf „Aktualisieren“ tippen.", true, false);
+  else if (st === "erlauben") uShow("Einmalig: Installation aus dieser Quelle erlauben, zurückgehen und „Installieren“ tippen.", false, true);
+  else if (st === "fehler") uShow("Update hat nicht geklappt. Versuch es später nochmal.", false, true);
+};
+$("u-no").onclick = () => { U.style.display = "none"; };
+$("u-yes").onclick = () => { if (window.PJ && PJ.installieren) PJ.installieren(); };
+try { if (window.PJ && PJ.version) { $("ver").textContent = "Version " + PJ.version() + " · alle Spiele in einer App"; PJ.pruefen(); } } catch (e) { }
+window.pjBack = function () { if (U.style.display === "flex") { U.style.display = "none"; return true; } if ($("ask").style.display === "flex") { $("ask").style.display = "none"; return true; } $("ask").style.display = "flex"; return true; };
+</script>
+</body></html>

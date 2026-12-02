@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'de.schroeter.dinospiele'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'de.schroeter.dinospiele'
+        minSdk 26
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+        versionName '1.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+    }
+
+    signingConfigs {
+        dino {
+            storeFile file('dinospiele.jks')
+            storePassword 'dinospiele'
+            keyAlias 'dinospiele'
+            keyPassword 'dinospiele'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.dino
+        }
+    }
+
+    packaging {
+        resources { excludes += ['META-INF/*.kotlin_module'] }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+
