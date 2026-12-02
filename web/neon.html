@@ -108,7 +108,7 @@ function newGame() {
   E = []; PB = []; EB = []; GEM = []; PK = []; PT = []; FT = []; RG = []; ZP = []; TRAIL = [];
   CAM.x = 0; CAM.y = 0; S.state = "play";
 }
-const xpNeed = l => Math.floor(3 + l * 3.2 + l * l * .3);
+const xpNeed = l => Math.floor(6 + l * 5 + l * l * .7);
 const maxhp = () => 100 + 20 * G.PS.vigor + SAVE.lv.hp * 10;
 const spdMul = () => 1 + .1 * G.PS.speed + SAVE.lv.spd * .05;
 const dmgMul = () => 1 + .15 * G.PS.might + SAVE.lv.dmg * .08;
@@ -118,7 +118,7 @@ const magR = () => 55 * (1 + .25 * G.PS.magnet + SAVE.lv.mag * .1);
 
 // ---------- Gegner
 const TY = {
-  blob: { hp: 6, spd: 40, r: 9, dmg: 8, col: "#ff3d81", xp: 1 },
+  blob: { hp: 6, spd: 40, r: 9, dmg: 6, col: "#ff3d81", xp: 1 },
   runner: { hp: 4, spd: 88, r: 7, dmg: 6, col: "#ffb13d", xp: 1 },
   tank: { hp: 45, spd: 27, r: 16, dmg: 14, col: "#9a6bff", xp: 5 },
   spit: { hp: 14, spd: 32, r: 10, dmg: 8, col: "#3dffb0", xp: 3 },
@@ -134,8 +134,8 @@ function spawnE(t, x, y) {
 function edgePos() { const a = R() * TAU, d = Math.hypot(W, H) / 2 + 30; return [P.x + Math.cos(a) * d, P.y + Math.sin(a) * d]; }
 function director(dt) {
   G.t += dt; const t = G.t;
-  const rate = 1.8 + t / 70; G.spawn += dt * rate;
-  while (G.spawn >= 1 && E.length < 260) {
+  const rate = t < 8 ? 0 : .55 + t / 190; G.spawn += dt * rate;
+  while (G.spawn >= 1 && E.length < 140) {
     G.spawn -= 1;
     const pool = [["blob", 10]]; if (t > 15) pool.push(["runner", 5]); if (t > 50) pool.push(["spit", 3 + t / 120]); if (t > 80) pool.push(["tank", 2 + t / 100]);
     let tot = 0; pool.forEach(p => tot += p[1]); let r = R() * tot, ty = "blob"; for (const p of pool) { r -= p[1]; if (r <= 0) { ty = p[0]; break; } }
@@ -144,9 +144,9 @@ function director(dt) {
   if (G.spawn > 3) G.spawn = 3;
   // Fledermaus-Schwärme
   G.swarmT -= dt;
-  if (G.swarmT <= 0 && t > 25) { G.swarmT = 38; const a = R() * TAU, d = Math.hypot(W, H) / 2 + 30, n = 12 + Math.floor(t / 40); for (let i = 0; i < n; i++) spawnE("bat", P.x + Math.cos(a) * d + rnd(-40, 40), P.y + Math.sin(a) * d + rnd(-40, 40)); banner("Schwarm!", "#ff6b6b"); }
+  if (G.swarmT <= 0 && t > 25) { G.swarmT = 50; const a = R() * TAU, d = Math.hypot(W, H) / 2 + 30, n = 8 + Math.floor(t / 60); for (let i = 0; i < n; i++) spawnE("bat", P.x + Math.cos(a) * d + rnd(-40, 40), P.y + Math.sin(a) * d + rnd(-40, 40)); banner("Schwarm!", "#ff6b6b"); }
   // Bosse
-  const bt = [100, 270, 450][G.bossN];
+  const bt = [150, 330, 510][G.bossN];
   if (bt !== undefined && t >= bt && !G.boss) { const [x, y] = edgePos(); G.boss = spawnE("boss", x, y); G.boss.sh = 2; G.boss.sp = 4; G.bossN++; banner("BOSS!", "#ff2bd6"); SFX.boss(); shake = 12; }
   if (t >= 600 && !G.dead) { G.win = true; endRun(); }
 }
@@ -401,6 +401,11 @@ function hud() {
   // Waffen
   let x = 12; for (const k in WP) { const w = G.W[k]; if (!w.lv) continue; cx.fillStyle = "rgba(0,0,0,.5)"; cx.beginPath(); cx.roundRect(x, H - 34, 30, 26, 6); cx.fill(); icon(k, x + 15, H - 21, 8, COL[k]); cx.fillStyle = "#fff"; cx.font = "bold 10px Arial"; cx.textAlign = "right"; cx.fillText(w.lv, x + 28, H - 11); x += 34; }
   x += 6; for (const k in PS_N) { const v = G.PS[k]; if (!v) continue; cx.fillStyle = "rgba(0,0,0,.5)"; cx.beginPath(); cx.roundRect(x, H - 30, 22, 20, 5); cx.fill(); icon(k, x + 11, H - 20, 6, COL[k]); cx.fillStyle = "#fff"; cx.font = "bold 9px Arial"; cx.textAlign = "right"; cx.fillText(v, x + 21, H - 12); x += 25; }
+  // Ziel: Zeitbalken + Boss-Uhr
+  { const pw = 150, px0 = W / 2 - pw / 2; cx.fillStyle = "rgba(0,0,0,.5)"; cx.fillRect(px0, 46, pw, 5); cx.fillStyle = "#b46bff"; cx.fillRect(px0, 46, pw * Math.min(1, G.t / 600), 5); cx.fillStyle = "#ffd8ff"; cx.font = "11px Arial"; cx.textAlign = "center";
+    const bt = [150, 330, 510][G.bossN]; cx.fillText(G.boss ? "BOSS ist da!" : bt !== undefined ? "Boss in " + Math.max(0, Math.ceil(bt - G.t)) + " s" : "Überlebe bis 10:00", W / 2, 64); }
+  cx.fillStyle = "#4de8ff"; cx.font = "bold 11px Arial"; cx.textAlign = "left"; cx.fillText("noch " + Math.max(1, Math.ceil(G.need - G.xp)) + " Kristalle bis Level " + (G.level + 1), 10, 70);
+  if (G.t < 14 && G.level === 1) { const a = G.t < 12 ? 1 : (14 - G.t) / 2; cx.globalAlpha = a; cx.fillStyle = "rgba(0,0,0,.55)"; cx.beginPath(); cx.roundRect(W / 2 - 240, H - 110, 480, 64, 12); cx.fill(); cx.fillStyle = "#fff"; cx.font = "bold 15px Arial"; cx.textAlign = "center"; cx.fillText("Finger ziehen = laufen. Du schießt von allein.", W / 2, H - 84); cx.fillStyle = "#4de8ff"; cx.fillText("Sammle die Kristalle, steige auf und überlebe 10 Minuten!", W / 2, H - 60); cx.globalAlpha = 1; }
   // Banner
   if (G.banner) { const b = G.banner, a = b.t < .3 ? b.t / .3 : b.t > 1.8 ? Math.max(0, (2.2 - b.t) / .4) : 1; cx.globalAlpha = a; neonText(b.txt, W / 2, H / 2 - 70 - (1 - a) * 10, 44, b.col); cx.globalAlpha = 1; }
   // Stick
