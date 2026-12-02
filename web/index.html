@@ -33,7 +33,7 @@ h1{margin:0 0 4px;font-size:clamp(28px,7vh,52px);color:#6dff7a;text-shadow:0 0 1
 <div class="tile" data-go="sigitas/index.html"><img src="sigitas/lager-kachel.jpg" alt=""><div>Sigitas<small>Lager, Golf, Fässer · 18+</small></div></div>
 <div class="tile" data-go="hubert/index.html"><img src="hubert/hubert-kachel.png" alt=""><div>Hubert &amp; Co<small>Hubert, Puffi, Peru, Pacman</small></div></div>
 <div class="tile" data-go="conrad/index.html"><img src="conrad/ink-kachel.png" alt=""><div>Conrad Ink<small>Ink, Shooter, Turbo, Flug</small></div></div>
-</div><button class="eb" id="edb">Aufräumen</button><button class="eb" id="edb2" style="display:none">Alle zurück</button><div class="nf" id="ver">Alle Spiele in einer App</div></div>
+</div><button class="eb" id="edb">Aufräumen</button><button class="eb" id="edb2" style="display:none">Alle zurück</button><button class="eb" id="edb3">Überall zurück</button><div class="nf" id="ver">Alle Spiele in einer App</div></div>
 <button id="quit">✕ Beenden</button>
 <div id="ask"><div class="box">Dino Spiele beenden?<div class="brow"><button id="no">Nein</button><button id="yes">Ja</button></div></div></div>
 <div id="upd"><div class="box"><div id="u-txt"></div><div id="u-bar"><div id="u-fill"></div></div>
@@ -53,6 +53,7 @@ applyHid();
 $("quit").onclick = () => { $("ask").style.display = "flex"; };
 $("no").onclick = () => { $("ask").style.display = "none"; };
 $("yes").onclick = () => { if (window.PJ && PJ.beenden) PJ.beenden(); else { $("ask").style.display = "none"; window.close(); } };
+$("edb3").onclick = () => { try { Object.keys(localStorage).filter(k => k.indexOf("ds_hidden") === 0 || k === "sg_hidden").forEach(k => localStorage.removeItem(k)); } catch (e) { } HID = []; applyHid(); $("edb3").textContent = "✔ Alles da"; };
 const U = $("upd");
 function uShow(txt, bar, btns) { $("u-txt").textContent = txt; $("u-bar").style.display = bar ? "block" : "none"; $("u-row").style.display = btns ? "flex" : "none"; U.style.display = "flex"; }
 window.pjUpdate = function (st, x) {
