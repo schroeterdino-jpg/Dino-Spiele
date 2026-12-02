@@ -156,6 +156,7 @@ function update(dt) {
         const coord = (p.side === 0 || p.side === 2) ? p.y - l.by : p.x - l.bx, n = Math.floor(coord / l.cs - .5);
         if (ch.lastN === null) ch.lastN = n; else if (n !== ch.lastN) { const up = n > ch.lastN, from = ch.lastN; ch.lastN = n; let hit = false; for (let k = from; k !== n && ch.ammo > 0; k += up ? 1 : -1) { if (fire(ch, p, p.side, up ? k + 1 : k)) hit = true; } if (hit && ch.ammo <= 0) { ch.st = "out"; ch.t = 0; ch.ox = p.x; ch.oy = p.y; SFX.bye(); for (let i = 0; i < 10; i++) FX.push({ x: p.x, y: p.y, vx: rnd(-90, 90), vy: rnd(-120, -20), g: 200, r: R() * 6, vr: rnd(-8, 8), life: .7, t: 0, c: PAL[ch.col], sq: 5 }); } }
       }
+      if (ch.s >= l.len && ch.st === "belt" && !l.lanes.some(q => q.length)) { ch.s -= l.len; ch.lastSide = -9; ch.lastN = null; }
       if (ch.s >= l.len && ch.st === "belt") { // Runde zu Ende
         const fi = l.slots.findIndex(x => !x);
         if (fi < 0) { ch.st = "belt"; lose(); return; }
@@ -259,13 +260,13 @@ function drawPlay() {
   const l = L; cx.save(); if (shakeT > 0) cx.translate(rnd(-3, 3), rnd(-3, 3));
   // Brett-Untergrund
   cx.fillStyle = "#3a2da6"; rr(l.bx - 10, l.by - 10, l.bw + 20, l.bh + 20, 14); cx.fill(); cx.strokeStyle = "#241a78"; cx.lineWidth = 3; cx.stroke();
-  cx.fillStyle = "rgba(255,255,255,.05)"; rr(l.bx, l.by, l.bw, l.bh, 6); cx.fill();
+  cx.fillStyle = "#1f1664"; rr(l.bx, l.by, l.bw, l.bh, 6); cx.fill();
   // Band
   cx.strokeStyle = "#2a1f86"; cx.lineWidth = 30; rr(l.x0, l.y0, l.b, l.a, 24); cx.stroke(); cx.strokeStyle = "#d8cfff"; cx.lineWidth = 24; rr(l.x0, l.y0, l.b, l.a, 24); cx.stroke();
   cx.strokeStyle = "#a995f8"; cx.lineWidth = 3; cx.lineCap = "round"; cx.lineJoin = "round";
   { const step = 28, off = (S.t * 40 * (l.fast ? 2 : 1)) % step; for (let sP = off; sP < l.len; sP += step) { const p = pp(sP), side = p.side; const dx = side === 1 ? 1 : side === 3 ? -1 : 0, dy = side === 0 ? -1 : side === 2 ? 1 : 0; cx.beginPath(); cx.moveTo(p.x - dx * 4 - dy * 7, p.y - dy * 4 + dx * 7); cx.lineTo(p.x + dx * 4, p.y + dy * 4); cx.lineTo(p.x - dx * 4 + dy * 7, p.y - dy * 4 - dx * 7); cx.stroke(); } }
   // Würfel
-  for (let y = 0; y < l.ny; y++) for (let x = 0; x < l.nx; x++) { const c = l.grid[y][x]; if (!c || c.dead) continue; cx.fillStyle = PAL[c.c]; cx.fillRect(l.bx + x * l.cs, l.by + y * l.cs, l.cs + .6, l.cs + .6); }
+  for (let y = 0; y < l.ny; y++) for (let x = 0; x < l.nx; x++) { const c = l.grid[y][x]; if (!c || c.dead) continue; const qx = l.bx + x * l.cs, qy = l.by + y * l.cs, g = Math.max(.7, l.cs * .1); cx.fillStyle = PAL[c.c]; cx.fillRect(qx + g / 2, qy + g / 2, l.cs - g, l.cs - g); cx.fillStyle = "rgba(255,255,255,.28)"; cx.fillRect(qx + g / 2, qy + g / 2, l.cs - g, Math.max(1, l.cs * .16)); cx.fillStyle = "rgba(0,0,0,.2)"; cx.fillRect(qx + g / 2, qy + l.cs - g / 2 - Math.max(1, l.cs * .14), l.cs - g, Math.max(1, l.cs * .14)); }
   // Bälle
   cx.globalCompositeOperation = "lighter"; for (const b of l.balls) { const k = Math.max(0, b.t / b.dur), x = b.x + (b.tx - b.x) * k, y = b.y + (b.ty - b.y) * k; const gr = cx.createRadialGradient(x, y, 0, x, y, 10); gr.addColorStop(0, PAL[b.col]); gr.addColorStop(1, PAL[b.col] + "00"); cx.fillStyle = gr; cx.beginPath(); cx.arc(x, y, 10, 0, TAU); cx.fill(); } cx.globalCompositeOperation = "source-over";
   for (const b of l.balls) { const k = Math.max(0, b.t / b.dur); cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(b.x + (b.tx - b.x) * k, b.y + (b.ty - b.y) * k, 3, 0, TAU); cx.fill(); }
