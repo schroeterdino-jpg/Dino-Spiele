@@ -22,7 +22,7 @@ function rngf(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 
 document.getElementById("home").onclick = () => { location.href = "index.html"; };
 
 // ---------- Speicher
-let SAVE = { unlocked: 1, stars: {} };
+let SAVE = { unlocked: 1, stars: {}, coins: 100 };
 try { const s = JSON.parse(localStorage.getItem("hf_save") || "null"); if (s) SAVE = Object.assign(SAVE, s); } catch (e) { }
 function save() { try { localStorage.setItem("hf_save", JSON.stringify(SAVE)); } catch (e) { } }
 
@@ -82,6 +82,7 @@ function levelArt(n) { const i = (n - 1) % DRAW.length; if (!ARTCACHE[i]) { cons
 const S = { state: "title", t: 0, lvPage: 0 };
 let L = null, FX = [], hot = [], shakeT = 0, toast = null;
 const SLOTS = 5, CAP = 5;
+const PU = [{ name: "Extra-Platz", lv: 3, cost: 30 }, { name: "Hand", lv: 5, cost: 40 }, { name: "Mischen", lv: 8, cost: 25 }, { name: "Farbblitz", lv: 11, cost: 60 }];
 function buildLevel(n) {
   const [name, rows] = levelArt(n), r = rngf(n * 104729 + 7), ny = rows.length, nx = Math.max(...rows.map(s => s.length));
   const grid = []; let total = 0; const cnt = {};
@@ -102,7 +103,7 @@ function buildLevel(n) {
   const cs = Math.min(256 / nx, 256 / ny), bw = cs * nx, bh = cs * ny, m = 22, cxB = 205;
   L = { n, name, grid, nx, ny, cs, bw, bh, bx: cxB - bw / 2, by: 214 - bh / 2, m, total, left: total, lanes, slots: Array(SLOTS).fill(null), belt: [], balls: [], time: 0, maxSlots: 0, hint: n === 1, over: 0, speed: 1, fast: false, tot: chicks.length };
   L.x0 = L.bx - m; L.x1 = L.bx + bw + m; L.y0 = L.by - m; L.y1 = L.by + bh + m; L.a = L.y1 - L.y0; L.b = L.x1 - L.x0; L.len = 2 * L.a + 2 * L.b;
-  FX = []; toast = null; S.state = "play";
+  FX = []; toast = null; S.state = "play"; { const nu = PU.findIndex(q => q.lv === n); if (nu >= 0) toast = { t: 0, txt: "Neu: " + PU[nu].name + "!" }; }
 }
 function pp(s) { // Punkt auf dem Band
   const l = L; if (s < 0) return { x: l.x0 + s, y: l.y1, side: -1 };
@@ -112,10 +113,11 @@ function pp(s) { // Punkt auf dem Band
   return { x: l.x1 - s, y: l.y1, side: 3 };
 }
 // Positionen im rechten Bereich
-const PANEL_X = 425, PANEL_W = 365;
+const PANEL_X = 425, PANEL_W = 300;
 function laneX(i) { const w = Math.min(78, PANEL_W / L.lanes.length), tw = w * L.lanes.length; return PANEL_X + (PANEL_W - tw) / 2 + (i + .5) * w; }
 const LANE_Y = 262, LANE_DY = 47;
-function slotPos(i) { const w = 58, g = 8, tw = SLOTS * w + (SLOTS - 1) * g; return { x: PANEL_X + (PANEL_W - tw) / 2 + i * (w + g) + w / 2, y: 352 }; }
+function slotW() { return Math.min(52, (PANEL_W - (L.slots.length - 1) * 6) / L.slots.length); }
+function slotPos(i) { const w = slotW(), g = 6, n = L.slots.length, tw = n * w + (n - 1) * g; return { x: PANEL_X + (PANEL_W - tw) / 2 + i * (w + g) + w / 2, y: 352 }; }
 
 function beltCount() { return L.belt.length; }
 function sendToBelt(ch, fromX, fromY) {
@@ -170,8 +172,54 @@ function update(dt) {
     if (l.left <= 0 && !l.balls.length) win();
   } else { l.over += dt; }
 }
+
+// ---------- Power-Ups
+function pay(c) { SAVE.coins = Math.max(0, (SAVE.coins || 0) - c); save(); }
+function tip(t) { toast = { t: 0, txt: t }; SFX.no(); }
+function usePU(k) {
+  const l = L, q = PU[k]; if (S.state !== "play" || l.n < q.lv) return;
+  if (l.pick === k) { l.pick = null; return; } l.pick = null;
+  if (k === 0 && l.trayUsed) return tip("Schon benutzt");
+  if ((SAVE.coins || 0) < q.cost) return tip("Zu wenig Münzen");
+  if (k === 0) { l.slots.push(null); l.trayUsed = true; pay(q.cost); SFX.tap(); }
+  else if (k === 1 || k === 3) { l.pick = k; SFX.tap(); }
+  else { const all = []; l.lanes.forEach(a => all.push(...a)); if (all.length < 2) return tip("Nichts zu mischen"); all.forEach(c => c.k2 = c.key + (Math.random() - .5) * 4); all.sort((a, b) => a.k2 - b.k2); l.lanes.forEach(a => a.length = 0); all.forEach((c, i) => l.lanes[i % l.lanes.length].push(c)); pay(q.cost); SFX.tap(); }
+}
+function handPick(i, j) { const l = L, ch = l.lanes[i][j]; if (!ch) return; if (sendToBelt(ch, laneX(i), LANE_Y - j * LANE_DY)) { l.lanes[i].splice(j, 1); pay(PU[1].cost); l.pick = null; } }
+function cubeExposed(x, y) { const l = L; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { let xx = x + dx, yy = y + dy, free = true; while (xx >= 0 && xx < l.nx && yy >= 0 && yy < l.ny) { const o = l.grid[yy][xx]; if (o && !o.taken) { free = false; break; } xx += dx; yy += dy; } if (free) return true; } return false; }
+function superPick(px, py) {
+  const l = L, gx = Math.floor((px - l.bx) / l.cs), gy = Math.floor((py - l.by) / l.cs); if (gx < 0 || gy < 0 || gx >= l.nx || gy >= l.ny) return; const c0 = l.grid[gy][gx]; if (!c0 || c0.taken) return tip("Tippe auf einen Würfel");
+  const col = c0.c, hit = []; for (let y = 0; y < l.ny; y++) for (let x = 0; x < l.nx; x++) { const c = l.grid[y][x]; if (c && !c.taken && c.c === col && cubeExposed(x, y)) hit.push([x, y, c]); }
+  for (const [x, y, c] of hit) { c.taken = true; l.left--; l.balls.push({ x: l.bx + (x + .5) * l.cs, y: l.by + (y + .5) * l.cs - 50, tx: l.bx + (x + .5) * l.cs, ty: l.by + (y + .5) * l.cs, t: 0, dur: .12 + Math.random() * .3, col, cube: c }); }
+  let need = hit.length; const take = ch => { const t = Math.min(ch.ammo, need); ch.ammo -= t; need -= t; return ch.ammo <= 0; };
+  const maxLen = Math.max(0, ...l.lanes.map(a => a.length));
+  for (let j = maxLen - 1; j >= 0 && need > 0; j--) for (let i = 0; i < l.lanes.length && need > 0; i++) { const ch = l.lanes[i][j]; if (ch && ch.col === col && take(ch)) l.lanes[i].splice(j, 1); }
+  for (let i = 0; i < l.slots.length && need > 0; i++) { const ch = l.slots[i]; if (ch && ch.col === col && take(ch)) l.slots[i] = null; }
+  for (const ch of l.belt) { if (need <= 0) break; if (ch.col === col && (ch.st === "belt" || ch.st === "wait" || ch.st === "fly") && take(ch)) { const q = pp(Math.max(0, ch.s || 0)); ch.st = "out"; ch.t = 0; ch.ox = q.x; ch.oy = q.y; } }
+  pay(PU[3].cost); l.pick = null; SFX.win();
+}
+function puIcon(k, x, y) {
+  cx.save(); cx.translate(x, y); cx.fillStyle = "#fff"; cx.strokeStyle = "#fff"; cx.lineWidth = 2; cx.lineCap = "round";
+  if (k === 0) { for (let i = -1; i <= 1; i++) { cx.fillRect(i * 10 - 4, 3, 8, 8); } cx.fillStyle = "#ffd23a"; cx.beginPath(); cx.arc(0, -6, 7, 0, TAU); cx.fill(); cx.strokeStyle = "#5b3fb0"; cx.lineWidth = 2.4; cx.beginPath(); cx.moveTo(-3.5, -6); cx.lineTo(3.5, -6); cx.moveTo(0, -9.5); cx.lineTo(0, -2.5); cx.stroke(); }
+  else if (k === 1) { cx.beginPath(); cx.moveTo(-6, -11); cx.lineTo(-6, 9); cx.lineTo(-1.5, 5); cx.lineTo(2, 13); cx.lineTo(5.5, 11.5); cx.lineTo(2, 4); cx.lineTo(8, 4); cx.closePath(); cx.fill(); }
+  else if (k === 2) { cx.beginPath(); cx.moveTo(-10, -7); cx.lineTo(9, 7); cx.moveTo(-10, 7); cx.lineTo(9, -7); cx.stroke(); cx.beginPath(); cx.moveTo(4, 8); cx.lineTo(10, 8); cx.lineTo(10, 2); cx.moveTo(4, -8); cx.lineTo(10, -8); cx.lineTo(10, -2); cx.stroke(); }
+  else { cx.fillStyle = "#ffd23a"; cx.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 5 : 12, a = -Math.PI / 2 + i * Math.PI / 5; i ? cx.lineTo(Math.cos(a) * r, Math.sin(a) * r) : cx.moveTo(Math.cos(a) * r, Math.sin(a) * r); } cx.closePath(); cx.fill(); }
+  cx.restore();
+}
+function drawPU() {
+  const l = L, X = 738, W = 52, H = 57; cx.textAlign = "center";
+  for (let k = 0; k < 4; k++) {
+    const q = PU[k], y = 60 + k * 61, locked = l.n < q.lv, can = !locked && (SAVE.coins || 0) >= q.cost && !(k === 0 && l.trayUsed), act = l.pick === k;
+    cx.globalAlpha = locked ? .5 : can ? 1 : .6; cx.fillStyle = act ? "#ffd23a" : locked ? "rgba(30,15,110,.45)" : "rgba(255,255,255,.22)"; cx.strokeStyle = act ? "#fff" : locked ? "rgba(255,255,255,.2)" : "rgba(255,255,255,.7)"; cx.lineWidth = 2; rr(X, y, W, H, 12); cx.fill(); cx.stroke();
+    if (locked) { cx.fillStyle = "#fff"; cx.font = "900 15px Arial"; cx.fillText("Lv " + q.lv, X + W / 2, y + 26); cx.font = "9px Arial"; cx.fillText(q.name, X + W / 2, y + 42); }
+    else { puIcon(k, X + W / 2, y + 17); cx.fillStyle = act ? "#2a2260" : "#fff"; cx.font = "bold 9px Arial"; cx.fillText(q.name, X + W / 2, y + 36);
+      if (k === 0 && l.trayUsed) { cx.font = "bold 10px Arial"; cx.fillText("benutzt", X + W / 2, y + 50); } else { cx.fillStyle = "#ffd23a"; cx.beginPath(); cx.arc(X + 15, y + 47, 5, 0, TAU); cx.fill(); cx.strokeStyle = "#b8860b"; cx.lineWidth = 1.2; cx.stroke(); cx.fillStyle = act ? "#2a2260" : "#fff"; cx.font = "bold 12px Arial"; cx.textAlign = "left"; cx.fillText(q.cost, X + 23, y + 51); cx.textAlign = "center"; } }
+    cx.globalAlpha = 1; if (!locked) hot.push({ x: X, y, w: W, h: H, fn: () => usePU(k) });
+  }
+  if (l.pick) { cx.fillStyle = "#ffd23a"; rr(PANEL_X - 10, 38, PANEL_W + 20, 18, 9); cx.fill(); cx.fillStyle = "#2a2260"; cx.font = "bold 12px Arial"; cx.textAlign = "center"; cx.fillText(l.pick === 1 ? "Tippe ein Huhn aus einer Reihe" : "Tippe eine Farbe im Bild", PANEL_X + PANEL_W / 2, 51); }
+}
 function win() {
-  const l = L, stars = l.maxSlots <= 2 ? 3 : l.maxSlots <= 4 ? 2 : 1; const old = SAVE.stars[l.n] || 0; SAVE.stars[l.n] = Math.max(old, stars); l.stars = stars; if (l.n + 1 > SAVE.unlocked && l.n < NLEV) SAVE.unlocked = l.n + 1; save();
+  const l = L, stars = l.maxSlots <= 2 ? 3 : l.maxSlots <= 4 ? 2 : 1; const old = SAVE.stars[l.n] || 0; SAVE.stars[l.n] = Math.max(old, stars); l.stars = stars; l.gain = (old ? 10 : 20) + stars * 10; SAVE.coins = (SAVE.coins || 0) + l.gain; if (l.n + 1 > SAVE.unlocked && l.n < NLEV) SAVE.unlocked = l.n + 1; save();
   S.state = "win"; l.over = 0; SFX.win(); for (let i = 0; i < 70; i++) FX.push({ x: 400 + rnd(-200, 200), y: -10, vx: rnd(-30, 30), vy: rnd(40, 160), g: 120, r: R() * 6, vr: rnd(-6, 6), life: 2.2, t: 0, c: Object.values(PAL)[Math.floor(R() * 9)], sq: rnd(4, 8) });
 }
 function lose() { if (S.state !== "play") return; S.state = "lose"; L.over = 0; SFX.lose(); shakeT = .5; }
@@ -220,8 +268,8 @@ function drawPlay() {
   // Würfel
   for (let y = 0; y < l.ny; y++) for (let x = 0; x < l.nx; x++) { const c = l.grid[y][x]; if (!c || c.dead) continue; cx.fillStyle = PAL[c.c]; cx.fillRect(l.bx + x * l.cs, l.by + y * l.cs, l.cs + .6, l.cs + .6); }
   // Bälle
-  cx.globalCompositeOperation = "lighter"; for (const b of l.balls) { const k = b.t / b.dur, x = b.x + (b.tx - b.x) * k, y = b.y + (b.ty - b.y) * k; const gr = cx.createRadialGradient(x, y, 0, x, y, 10); gr.addColorStop(0, PAL[b.col]); gr.addColorStop(1, PAL[b.col] + "00"); cx.fillStyle = gr; cx.beginPath(); cx.arc(x, y, 10, 0, TAU); cx.fill(); } cx.globalCompositeOperation = "source-over";
-  for (const b of l.balls) { const k = b.t / b.dur; cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(b.x + (b.tx - b.x) * k, b.y + (b.ty - b.y) * k, 3, 0, TAU); cx.fill(); }
+  cx.globalCompositeOperation = "lighter"; for (const b of l.balls) { const k = Math.max(0, b.t / b.dur), x = b.x + (b.tx - b.x) * k, y = b.y + (b.ty - b.y) * k; const gr = cx.createRadialGradient(x, y, 0, x, y, 10); gr.addColorStop(0, PAL[b.col]); gr.addColorStop(1, PAL[b.col] + "00"); cx.fillStyle = gr; cx.beginPath(); cx.arc(x, y, 10, 0, TAU); cx.fill(); } cx.globalCompositeOperation = "source-over";
+  for (const b of l.balls) { const k = Math.max(0, b.t / b.dur); cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(b.x + (b.tx - b.x) * k, b.y + (b.ty - b.y) * k, 3, 0, TAU); cx.fill(); }
   // Hühner auf dem Band
   for (const ch of l.belt) {
     let x, y, dir = 1, a = 1;
@@ -233,23 +281,24 @@ function drawPlay() {
   }
   // Warteplätze
   cx.fillStyle = "rgba(255,255,255,.55)"; cx.font = "bold 12px Arial"; cx.textAlign = "center"; cx.fillText("Warteplätze", PANEL_X + PANEL_W / 2, 316);
-  for (let i = 0; i < SLOTS; i++) { const p = slotPos(i); cx.fillStyle = "rgba(30,15,110,.35)"; cx.strokeStyle = l.slots[i] ? "#ffd23a" : "rgba(255,255,255,.35)"; cx.lineWidth = 2; rr(p.x - 29, p.y - 31, 58, 62, 12); cx.fill(); cx.stroke();
-    const ch = l.slots[i]; if (ch) { hot.push({ x: p.x - 29, y: p.y - 31, w: 58, h: 62, fn: () => tapSlot(i) }); if (ch.st === "fly2") { const k = Math.min(1, ch.t / ch.dur), e = k * k * (3 - 2 * k); chick(ch.fx + (p.x - ch.fx) * e, ch.fy + (p.y - ch.fy) * e - Math.sin(k * Math.PI) * 40, 40, ch.col, ch.ammo, { ph: ch.ph, bob: 1 }); } else chick(p.x, p.y + 3, 40, ch.col, ch.ammo, { ph: ch.ph, bob: 1 }); } }
+  for (let i = 0; i < l.slots.length; i++) { const p = slotPos(i), sw = slotW(); cx.fillStyle = "rgba(30,15,110,.35)"; cx.strokeStyle = l.slots[i] ? "#ffd23a" : "rgba(255,255,255,.35)"; cx.lineWidth = 2; rr(p.x - sw / 2, p.y - 31, sw, 62, 12); cx.fill(); cx.stroke();
+    const ch = l.slots[i]; if (ch) { hot.push({ x: p.x - sw / 2, y: p.y - 31, w: sw, h: 62, fn: () => tapSlot(i) }); if (ch.st === "fly2") { const k = Math.min(1, ch.t / ch.dur), e = k * k * (3 - 2 * k); chick(ch.fx + (p.x - ch.fx) * e, ch.fy + (p.y - ch.fy) * e - Math.sin(k * Math.PI) * 40, 40, ch.col, ch.ammo, { ph: ch.ph, bob: 1 }); } else chick(p.x, p.y + 3, 40, ch.col, ch.ammo, { ph: ch.ph, bob: 1 }); } }
   // Hühner-Reihen
   for (let i = 0; i < l.lanes.length; i++) { const q = l.lanes[i], x = laneX(i), w = Math.min(78, PANEL_W / l.lanes.length);
     cx.fillStyle = "rgba(30,15,110,.35)"; rr(x - w / 2 + 3, 58, w - 6, 244, 14); cx.fill();
     const vis = Math.min(q.length, 4); for (let j = vis - 1; j >= 0; j--) { const y = LANE_Y - j * LANE_DY, sz = j === 0 ? 46 : 38; chick(x, y, sz, j >= 2 ? "V" : q[j].col, q[j].ammo, { alpha: 1, ph: q[j].ph + S.t * 3, bob: j === 0, mystery: j >= 2 }); }
     if (q.length > 4) { cx.fillStyle = "#fff"; cx.font = "bold 12px Arial"; cx.textAlign = "center"; cx.fillText("+" + (q.length - 4), x, 72); }
-    if (q.length) hot.push({ x: x - w / 2, y: 100, w, h: 200, fn: () => tapLane(i) }); }
+    if (q.length && l.pick !== 1) hot.push({ x: x - w / 2, y: 100, w, h: 200, fn: () => tapLane(i) }); if (l.pick === 1) for (let j = 0; j < vis; j++) hot.push({ x: x - w / 2, y: LANE_Y - j * LANE_DY - 24, w, h: 47, fn: () => handPick(i, j) }); }
+  drawPU(); if (l.pick === 3) hot.push({ x: l.bx, y: l.by, w: l.bw, h: l.bh, fn: (px, py) => superPick(px, py) });
   // Teilchen
   for (const f of FX) { cx.save(); cx.globalAlpha = Math.max(0, 1 - f.t / f.life); cx.translate(f.x, f.y); cx.rotate(f.r); cx.fillStyle = f.c; cx.fillRect(-f.sq / 2, -f.sq / 2, f.sq, f.sq); cx.restore(); }
   cx.restore();
   // Kopfzeile
   cx.fillStyle = "rgba(30,15,100,.55)"; cx.fillRect(0, 0, 800, 34); cx.fillStyle = "#fff"; cx.font = "900 17px Arial"; cx.textAlign = "left"; cx.fillText("Level " + l.n, 12, 23);
   const pr = 1 - l.left / l.total; cx.fillStyle = "rgba(255,255,255,.15)"; rr(86, 12, 170, 12, 6); cx.fill(); cx.fillStyle = "#6bff9a"; rr(86, 12, Math.max(8, 170 * pr), 12, 6); cx.fill(); cx.fillStyle = "#fff"; cx.font = "bold 11px Arial"; cx.textAlign = "left"; cx.fillText(l.left + " Würfel übrig", 264, 23);
-  cx.textAlign = "left"; cx.fillStyle = "#ffe14d"; cx.fillText("Band " + l.belt.length + "/" + CAP, 380, 23);
+  cx.textAlign = "left"; cx.fillStyle = "#ffe14d"; cx.fillText("Band " + l.belt.length + "/" + CAP, 380, 23); cx.fillStyle = "#ffd23a"; cx.beginPath(); cx.arc(626, 18, 7, 0, TAU); cx.fill(); cx.strokeStyle = "#b8860b"; cx.lineWidth = 1.5; cx.stroke(); cx.fillStyle = "#fff"; cx.font = "900 15px Arial"; cx.fillText(SAVE.coins || 0, 638, 23);
   btn(486, 4, 54, 26, "⟲", "#ffffff", () => buildLevel(l.n), 16); btn(546, 4, 54, 26, l.fast ? "▶▶" : "▶", l.fast ? "#ffd23a" : "#ffffff", () => { l.fast = !l.fast; }, 14);
-  if (l.hint) { cx.fillStyle = "rgba(0,0,0,.62)"; rr(PANEL_X, 100, PANEL_W, 70, 12); cx.fill(); cx.fillStyle = "#fff"; cx.font = "bold 14px Arial"; cx.textAlign = "center"; cx.fillText("Tippe das vorderste Huhn in einer Reihe an!", PANEL_X + PANEL_W / 2, 126); cx.fillStyle = "#9fe8ff"; cx.font = "13px Arial"; cx.fillText("Es läuft ums Bild und schießt Würfel in seiner Farbe ab.", PANEL_X + PANEL_W / 2, 148); }
+  if (l.hint) { cx.fillStyle = "rgba(0,0,0,.62)"; rr(PANEL_X, 100, PANEL_W, 70, 12); cx.fill(); cx.fillStyle = "#fff"; cx.font = "bold 13px Arial"; cx.textAlign = "center"; cx.fillText("Tippe das vorderste Huhn an!", PANEL_X + PANEL_W / 2, 126); cx.fillStyle = "#9fe8ff"; cx.font = "12px Arial"; cx.fillText("Es schießt Würfel seiner Farbe ab.", PANEL_X + PANEL_W / 2, 148); }
   if (toast) { cx.fillStyle = "rgba(255,70,90,.9)"; rr(400 - 90, 54, 180, 30, 14); cx.fill(); cx.fillStyle = "#fff"; cx.font = "bold 14px Arial"; cx.textAlign = "center"; cx.fillText(toast.txt, 400, 74); }
 }
 function drawTitle() {
@@ -268,8 +317,9 @@ function drawLevels() {
 function drawOver() {
   const l = L; cx.fillStyle = "rgba(4,6,20,.78)"; cx.fillRect(0, 0, 800, 400);
   if (S.state === "win") { const k = Math.min(1, l.over / .4); neonText("GESCHAFFT!", 400, 96, 50 * (.7 + .3 * k), "#ffd23a"); for (let i = 0; i < 3; i++) { const a = Math.min(1, Math.max(0, (l.over - .3 - i * .25) / .25)); cx.save(); cx.translate(340 + i * 60, 160); cx.scale(.5 + a * .5, .5 + a * .5); cx.globalAlpha = a; cx.fillStyle = i < l.stars ? "#ffd23a" : "rgba(255,255,255,.2)"; cx.font = "54px Arial"; cx.textAlign = "center"; cx.fillText("★", 0, 0); cx.restore(); }
+    { const nu = PU.findIndex(q => q.lv === l.n + 1); cx.fillStyle = "#ffd23a"; cx.font = "bold 13px Arial"; cx.textAlign = "center"; cx.fillText("+" + l.gain + " Münzen" + (nu >= 0 ? "  ·  Neu im nächsten Level: " + PU[nu].name + "!" : ""), 400, 212); }
     cx.fillStyle = "#cfd8e8"; cx.font = "14px Arial"; cx.textAlign = "center"; cx.fillText(l.stars === 3 ? "Perfekt! Kaum Warteplätze gebraucht." : l.stars === 2 ? "Gut! Mit weniger Warteplätzen gibt es 3 Sterne." : "Geschafft! Plane weiter voraus für mehr Sterne.", 400, 196);
-    btn(290, 218, 220, 54, l.n < NLEV ? "WEITER" : "Zum Titel", "#6bff9a", () => { if (l.n < NLEV) buildLevel(l.n + 1); else S.state = "title"; }); btn(290, 282, 106, 44, "Nochmal", "#ffe14d", () => buildLevel(l.n), 18); btn(404, 282, 106, 44, "Levels", "#b46bff", () => { S.state = "levels"; }, 18); }
+    btn(290, 222, 220, 52, l.n < NLEV ? "WEITER" : "Zum Titel", "#6bff9a", () => { if (l.n < NLEV) buildLevel(l.n + 1); else S.state = "title"; }); btn(290, 284, 106, 42, "Nochmal", "#ffe14d", () => buildLevel(l.n), 18); btn(404, 284, 106, 42, "Levels", "#b46bff", () => { S.state = "levels"; }, 18); }
   else { neonText("ALLES VOLL!", 400, 100, 48, "#ff4da6"); cx.fillStyle = "#cfd8e8"; cx.font = "15px Arial"; cx.textAlign = "center"; cx.fillText("Kein Warteplatz mehr frei. Schicke Hühner, die zu den", 400, 140); cx.fillText("sichtbaren Würfeln passen, und halte Plätze frei.", 400, 162);
     btn(290, 190, 220, 54, "NOCHMAL", "#6bff9a", () => buildLevel(l.n)); btn(290, 254, 220, 44, "Levels", "#b46bff", () => { S.state = "levels"; }, 18); }
 }
@@ -280,12 +330,12 @@ function render() {
 }
 cv.addEventListener("pointerdown", e => {
   audio(); const x = (e.clientX - V.ox) / V.s, y = (e.clientY - V.oy) / V.s;
-  for (let i = hot.length - 1; i >= 0; i--) { const h = hot[i]; if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) { h.fn(); return; } }
+  for (let i = hot.length - 1; i >= 0; i--) { const h = hot[i]; if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) { h.fn(x, y); return; } }
 });
-window.pjBack = function () { if (S.state === "play") { S.state = "levels"; return true; } if (S.state === "win" || S.state === "lose" || S.state === "levels") { S.state = S.state === "levels" ? "title" : "levels"; return true; } location.href = "index.html"; return true; };
+window.pjBack = function () { if (S.state === "play" && L && L.pick) { L.pick = null; return true; } if (S.state === "play") { S.state = "levels"; return true; } if (S.state === "win" || S.state === "lose" || S.state === "levels") { S.state = S.state === "levels" ? "title" : "levels"; return true; } location.href = "index.html"; return true; };
 let last = performance.now();
 function frame(t) { const dt = Math.min(.05, (t - last) / 1000); last = t; update(dt); render(); requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
-window.__hf = { S, get L() { return L; }, buildLevel, tapLane, tapSlot, update, render, SAVE, NLEV, PAL };
+window.__hf = { PU, usePU, handPick, superPick, S, get L() { return L; }, buildLevel, tapLane, tapSlot, update, render, SAVE, NLEV, PAL };
 </script>
 </body></html>
