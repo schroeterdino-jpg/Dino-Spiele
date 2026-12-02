@@ -18,6 +18,11 @@ h1{margin:0 0 4px;font-size:clamp(28px,7vh,52px);color:#d4ff1f;text-shadow:0 0 1
 #upd .box{background:#222;color:#fff;border:2px solid #d4ff1f;border-radius:14px;padding:16px 20px;max-width:70%;text-align:center}
 #u-bar{height:10px;background:#444;border-radius:5px;margin:10px 0;display:none}#u-fill{height:10px;background:#d4ff1f;border-radius:5px;width:0}
 #u-row{display:flex;gap:10px;justify-content:center;margin-top:10px}#u-row button{font-size:18px;padding:10px 18px;border-radius:10px;border:0;background:#d4ff1f;font-weight:bold}
+.tile{position:relative}
+.x{position:absolute;right:6px;top:6px;width:34px;height:34px;border-radius:50%;background:#e03030;color:#fff;font:bold 20px Arial;display:none;align-items:center;justify-content:center;border:2px solid #fff}
+.edit .x{display:flex}.edit .tile{animation:wk .35s infinite alternate}
+@keyframes wk{from{transform:rotate(-1deg)}to{transform:rotate(1deg)}}
+#edb{margin-top:8px;font-size:14px;padding:6px 14px;border-radius:14px;border:2px solid #8a8f9c;background:#1b1e29;color:#fff}
 </style></head><body>
 <div class="wrap"><h1>СИГИТАС</h1><div class="sub">Выбери игру</div>
 <div class="row">
@@ -28,13 +33,21 @@ h1{margin:0 0 4px;font-size:clamp(28px,7vh,52px);color:#d4ff1f;text-shadow:0 0 1
 <div class="tile" data-go="golf.html"><img src="golf-kachel.jpg" alt=""><div>Склад-Гольф</div></div>
 <div class="tile" data-go="faesser.html"><img src="faesser-kachel.jpg" alt=""><div>Сигитас и бочки</div></div>
 <div class="tile" data-go="turm.html"><img src="turm-kachel.jpg" alt=""><div>Шаткая башня</div></div>
-</div><div class="hz"></div><div class="nf" id="ver">18+ · содержит нецензурную брань</div></div>
+</div><div class="hz"></div><button id="edb">🗑 Aufräumen</button> <button id="edb2" style="display:none;margin-top:8px;font-size:14px;padding:6px 14px;border-radius:14px;border:2px solid #8a8f9c;background:#1b1e29;color:#fff">↺ Alle zurück</button><div class="nf" id="ver">18+ · содержит нецензурную брань</div></div>
 <div id="upd"><div class="box"><div id="u-txt"></div><div id="u-bar"><div id="u-fill"></div></div>
 <div id="u-row"><button id="u-yes">Установить</button><button id="u-no">Позже</button></div></div></div>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-document.querySelectorAll(".tile").forEach(t => t.onclick = () => { location.href = t.dataset.go + (location.protocol === "https:" ? "?v=" + Date.now() : ""); });
+let HID = []; try { HID = JSON.parse(localStorage.getItem("sg_hidden") || "[]"); } catch (e) { }
+let EDIT = false;
+function saveHid() { try { localStorage.setItem("sg_hidden", JSON.stringify(HID)); } catch (e) { } }
+function applyHid() { document.querySelectorAll(".tile").forEach(t => { t.style.display = HID.includes(t.dataset.go) ? "none" : ""; }); $("edb2").style.display = EDIT && HID.length ? "inline-block" : "none"; }
+document.querySelectorAll(".tile").forEach(t => { const x = document.createElement("span"); x.className = "x"; x.textContent = "✕"; t.appendChild(x);
+  t.onclick = () => { if (EDIT) { HID.push(t.dataset.go); saveHid(); applyHid(); return; } location.href = t.dataset.go + (location.protocol === "https:" ? "?v=" + Date.now() : ""); }; });
+$("edb").onclick = () => { EDIT = !EDIT; document.body.classList.toggle("edit", EDIT); $("edb").textContent = EDIT ? "✔ Fertig" : "🗑 Aufräumen"; applyHid(); };
+$("edb2").onclick = () => { HID = []; saveHid(); applyHid(); };
+applyHid();
 const U = $("upd");
 function uShow(txt, bar, btns) { $("u-txt").textContent = txt; $("u-bar").style.display = bar ? "block" : "none"; $("u-row").style.display = btns ? "flex" : "none"; U.style.display = "flex"; }
 window.pjUpdate = function (st, x) {
