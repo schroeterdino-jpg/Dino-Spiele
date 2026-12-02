@@ -39,27 +39,44 @@ const SFX = {
 };
 
 // ---------- Farben und Pixelbilder
-const PAL = { R: "#ff4d6a", P: "#ff9ec7", Y: "#ffd23a", O: "#ff9a3d", G: "#4ade80", B: "#4d8dff", C: "#3de0ff", W: "#f1f5ff", K: "#5b608a", N: "#b07a4a", V: "#a66bff" };
-const ART = [
-  ["heart", [".RR...RR.", "RRRR.RRRR", "RPRRRRRRR", "RPRRRRRRR", ".RRRRRRR.", "..RRRRR..", "...RRR...", "....R...."]],
-  ["star", [".....Y.....", "....YYY....", "....YOY....", "YYYYYOYYYYY", ".YYYYOYYYY.", "..YYOOOYY..", "..YYYYYYY..", ".YYY...YYY.", ".YY.....YY.", "YY.......YY"]],
-  ["chicken", ["....RR......", "...RRRR.....", "..WWWWWW....", ".WWKWWWWYY..", ".WWWWWWWYY..", ".WWWWWWWR...", "WWWWWWWWWW..", "WWNNNWWWWWW.", ".WWNNNWWWW..", "..WWWWWWW...", "...OO..OO..."]],
-  ["pilz", ["...RRRRRR...", ".RRRWWRRRRR.", "RRRWWWRRWWRR", "RWWWRRRRWWRR", "RRRRRRRRRRRR", "..WWWWWWWW..", "...WNNNNW...", "...WNNNNW...", "...WNNNNW...", "..WWWWWWWW.."]],
-  ["rakete", ["....W....", "...WWW...", "..WWBWW..", "..WWBWW..", "..WWWWW..", "..WCCCW..", "..WCCCW..", ".RWWWWWR.", "RRWWWWWRR", "RR.WWW.RR", "...YYY...", "....Y...."]],
-  ["eis", ["...PPPP...", "..PPWPPP..", ".PPPPPPPP.", ".NNNNNNNN.", "..NYNYNN..", "..NNYNYN..", "...NYNN...", "...NNYN...", "....NN....", "....N....."]],
-  ["haus", ["....RR.....", "...RRRR....", "..RRRRRR...", ".RRRRRRRR..", "RRRRRRRRRR.", ".WWWWWWWW..", ".WYWWWWYW..", ".WWWWNNWW..", ".WYWWNNYW..", ".WWWWNNWW.."]],
-  ["dino", ["...GGGG....", "..GGGWKG...", "..GGGGGG...", "..GGGGRR...", "G.GGGGG....", "GGGGGGGG...", "GGGGGGGGG..", ".GGGGGGG...", "..GG..GG...", "..GG..GG..."]],
-];
-function procArt(n) {
-  const r = rngf(n * 7919 + 13), sz = Math.min(15, 10 + Math.floor(n / 5)), k = Math.min(6, 3 + Math.floor((n - 8) / 4)), cols = ["R", "Y", "G", "B", "V", "O", "C", "P", "W"].sort(() => r() - .5).slice(0, k);
-  const a = r() * 6, b = r() * 6, rows = [];
-  for (let y = 0; y < sz; y++) { let row = ""; for (let x = 0; x < sz; x++) { const mx = Math.min(x, sz - 1 - x), dx = mx - (sz - 1) / 2, dy = y - (sz - 1) / 2, dist = Math.hypot(dx, dy);
-    if (dist > sz / 2 - 0.4 - ((mx * 7 + y * 3 + n) % 3) * .35) { row += "."; continue; }
-    const v = Math.sin(mx * .75 + a) + Math.cos(y * .8 + b) + dist * .35; row += cols[Math.abs(Math.floor(v * 1.6)) % k]; } rows.push(row); }
-  return ["bild", rows];
+const PAL = { R: "#ff4d6a", P: "#ff9ec7", Y: "#ffd23a", O: "#ff9a3d", G: "#37c95f", L: "#a6e85b", B: "#4d8dff", C: "#3de0ff", W: "#f4f6ff", S: "#c4cce6", K: "#3b3f5c", N: "#a8693a", T: "#f0c28f", V: "#a66bff", D: "#6a3fb0" };
+// ---------- Bilder werden gezeichnet und in Würfel umgerechnet
+function raster(n, pal, fn) {
+  const SS = 8, u = n * SS, c = document.createElement("canvas"); c.width = c.height = u; const g = c.getContext("2d");
+  const f = col => { g.fillStyle = PAL[col]; };
+  const D = {
+    circ(x, y, r, col) { f(col); g.beginPath(); g.arc(x * u, y * u, r * u, 0, TAU); g.fill(); },
+    ell(x, y, rx, ry, col, rot = 0) { f(col); g.beginPath(); g.ellipse(x * u, y * u, rx * u, ry * u, rot, 0, TAU); g.fill(); },
+    rect(x, y, w, h, col) { f(col); g.fillRect(x * u, y * u, w * u, h * u); },
+    rrect(x, y, w, h, r, col) { f(col); g.beginPath(); g.roundRect(x * u, y * u, w * u, h * u, r * u); g.fill(); },
+    poly(pts, col) { f(col); g.beginPath(); for (let i = 0; i < pts.length; i += 2) i ? g.lineTo(pts[i] * u, pts[i + 1] * u) : g.moveTo(pts[i] * u, pts[i + 1] * u); g.closePath(); g.fill(); },
+    line(x1, y1, x2, y2, w, col) { g.strokeStyle = PAL[col]; g.lineWidth = w * u; g.lineCap = "round"; g.beginPath(); g.moveTo(x1 * u, y1 * u); g.lineTo(x2 * u, y2 * u); g.stroke(); },
+  };
+  fn(D); const px = g.getImageData(0, 0, u, u).data, rgb = {}; for (const k of pal) { const h = PAL[k]; rgb[k] = [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+  const grid = []; for (let y = 0; y < n + 2; y++) grid.push(Array(n + 2).fill("."));
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = ((y * SS + SS / 2) * u + x * SS + SS / 2) * 4; if (px[i + 3] < 128) continue; let best = pal[0], bd = 1e9; for (const k of pal) { const d = (px[i] - rgb[k][0]) ** 2 + (px[i + 1] - rgb[k][1]) ** 2 + (px[i + 2] - rgb[k][2]) ** 2; if (d < bd) { bd = d; best = k; } } grid[y + 1][x + 1] = best; }
+  const out = grid.map(r => r.slice()); for (let y = 0; y < n + 2; y++) for (let x = 0; x < n + 2; x++) if (grid[y][x] === ".") { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const yy = y + dy, xx = x + dx; if (yy >= 0 && xx >= 0 && yy < n + 2 && xx < n + 2 && grid[yy][xx] !== ".") { out[y][x] = "K"; break; } } }
+  return out.map(r => r.join(""));
 }
-const NLEV = 30;
-function levelArt(n) { return n <= ART.length ? ART[n - 1] : procArt(n); }
+const DRAW = [
+  ["Herz", 24, "RPWK", d => { d.circ(.32, .36, .21, "R"); d.circ(.68, .36, .21, "R"); d.poly([.12, .46, .5, .92, .88, .46], "R"); d.circ(.27, .29, .07, "P"); d.circ(.2, .4, .035, "P"); d.circ(.27, .29, .03, "W"); }],
+  ["Stern", 26, "YOWK", d => { const pts = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? .21 : .47, a = -Math.PI / 2 + i * Math.PI / 5; pts.push(.5 + Math.cos(a) * r, .53 + Math.sin(a) * r); } d.poly(pts, "Y"); d.circ(.5, .53, .12, "O"); d.circ(.47, .5, .045, "W"); d.circ(.41, .3, .04, "W"); }],
+  ["Huhn", 28, "WSRYOKP", d => { d.rect(.42, .84, .04, .1, "O"); d.rect(.58, .84, .04, .1, "O"); d.rect(.36, .93, .13, .035, "O"); d.rect(.52, .93, .13, .035, "O"); d.ell(.46, .62, .3, .26, "W"); d.poly([.2, .5, .08, .4, .14, .58], "W"); d.circ(.64, .34, .17, "W"); d.circ(.58, .13, .06, "R"); d.circ(.65, .1, .06, "R"); d.circ(.72, .14, .05, "R"); d.poly([.78, .33, .94, .38, .78, .44], "Y"); d.poly([.78, .43, .84, .52, .76, .5], "R"); d.circ(.69, .3, .035, "K"); d.circ(.62, .4, .04, "P"); d.ell(.4, .62, .16, .11, "S", .3); d.ell(.36, .65, .09, .06, "W", .3); }],
+  ["Katze", 30, "OPWKGNY", d => { d.poly([.12, .5, .14, .06, .42, .28], "O"); d.poly([.88, .5, .86, .06, .58, .28], "O"); d.poly([.19, .38, .2, .15, .35, .29], "P"); d.poly([.81, .38, .8, .15, .65, .29], "P"); d.circ(.5, .58, .38, "O"); d.rect(.47, .24, .06, .16, "N"); d.rect(.34, .27, .05, .1, "N"); d.rect(.61, .27, .05, .1, "N"); d.ell(.5, .72, .16, .13, "W"); d.ell(.34, .52, .08, .1, "G"); d.ell(.66, .52, .08, .1, "G"); d.ell(.34, .52, .03, .08, "K"); d.ell(.66, .52, .03, .08, "K"); d.poly([.46, .65, .54, .65, .5, .7], "P"); d.line(.5, .7, .5, .75, .015, "K"); d.line(.5, .75, .44, .79, .015, "K"); d.line(.5, .75, .56, .79, .015, "K"); d.line(.2, .66, .02, .6, .012, "W"); d.line(.2, .72, .02, .76, .012, "W"); d.line(.8, .66, .98, .6, .012, "W"); d.line(.8, .72, .98, .76, .012, "W"); }],
+  ["Rakete", 30, "RWBCYOSK", d => { d.poly([.5, .02, .66, .26, .34, .26], "R"); d.rrect(.34, .22, .32, .5, .06, "W"); d.rect(.34, .6, .32, .12, "S"); d.poly([.34, .5, .12, .78, .34, .72], "R"); d.poly([.66, .5, .88, .78, .66, .72], "R"); d.circ(.5, .4, .1, "B"); d.circ(.5, .4, .065, "C"); d.circ(.47, .37, .02, "W"); d.rect(.4, .72, .2, .04, "K"); d.poly([.42, .76, .58, .76, .5, .98], "O"); d.poly([.46, .76, .54, .76, .5, .88], "Y"); }],
+  ["Eis", 30, "PWRNTYGK", d => { d.poly([.26, .46, .74, .46, .5, .97], "T"); for (let i = 0; i < 4; i++) { d.line(.3 + i * .1, .5, .5 + (i - 1.5) * .02, .92, .012, "N"); d.line(.7 - i * .1, .5, .5 - (i - 1.5) * .02, .92, .012, "N"); } d.circ(.5, .3, .26, "P"); d.circ(.3, .42, .14, "W"); d.circ(.7, .42, .14, "W"); d.circ(.5, .46, .12, "P"); d.circ(.5, .06, .06, "R"); d.line(.5, .02, .56, -.04, .015, "G"); d.circ(.4, .22, .03, "W"); d.circ(.6, .3, .02, "R"); d.circ(.44, .38, .02, "Y"); d.circ(.58, .22, .02, "Y"); }],
+  ["Fisch", 32, "OYWBCRKS", d => { d.poly([.72, .5, .98, .22, .98, .78], "O"); d.ell(.4, .5, .36, .27, "O"); d.poly([.3, .25, .5, .06, .58, .3], "R"); d.poly([.34, .74, .5, .94, .56, .7], "R"); d.rect(.45, .25, .06, .5, "W"); d.rect(.6, .3, .06, .4, "W"); d.circ(.2, .44, .07, "W"); d.circ(.19, .44, .035, "K"); d.line(.07, .56, .16, .6, .014, "K"); d.ell(.38, .54, .08, .05, "Y"); }],
+  ["Blume", 32, "PRYLGWOK", d => { d.rect(.47, .46, .06, .5, "G"); d.ell(.34, .78, .14, .06, "L", -.5); d.ell(.66, .66, .14, .06, "L", .5); for (let i = 0; i < 7; i++) { const a = i * TAU / 7; d.circ(.5 + Math.cos(a) * .25, .3 + Math.sin(a) * .25, .13, i % 2 ? "P" : "R"); } d.circ(.5, .3, .15, "Y"); d.circ(.46, .26, .04, "W"); d.circ(.55, .33, .02, "O"); d.circ(.45, .35, .02, "O"); }],
+  ["Dino", 34, "GLOWRYKP", d => { d.poly([.04, .72, .3, .56, .3, .76], "G"); d.ell(.42, .6, .3, .24, "G"); d.ell(.44, .7, .2, .13, "L"); d.rect(.3, .74, .1, .2, "G"); d.rect(.5, .74, .1, .2, "G"); d.circ(.72, .3, .2, "G"); d.ell(.82, .36, .15, .1, "G"); d.poly([.25, .4, .3, .26, .35, .42], "O"); d.poly([.36, .38, .42, .22, .48, .38], "O"); d.poly([.5, .38, .56, .24, .6, .4], "O"); d.circ(.72, .24, .055, "W"); d.circ(.74, .24, .028, "K"); d.line(.8, .43, .93, .42, .014, "K"); d.circ(.9, .34, .012, "K"); d.rect(.3, .92, .1, .03, "K"); d.rect(.5, .92, .1, .03, "K"); }],
+  ["Haus", 34, "RTWNBCYGLK", d => { d.rect(.06, .86, .88, .1, "L"); d.rect(.2, .5, .6, .38, "T"); d.poly([.1, .52, .5, .12, .9, .52], "R"); d.rect(.64, .18, .08, .18, "N"); d.rect(.42, .64, .16, .24, "N"); d.circ(.54, .78, .013, "Y"); d.rect(.26, .58, .12, .12, "C"); d.rect(.62, .58, .12, .12, "C"); d.rect(.31, .58, .02, .12, "W"); d.rect(.26, .63, .12, .02, "W"); d.rect(.67, .58, .02, .12, "W"); d.rect(.62, .63, .12, .02, "W"); d.circ(.5, .36, .06, "W"); d.circ(.5, .36, .03, "B"); d.circ(.9, .12, .08, "Y"); }],
+  ["Pinguin", 34, "KWOYRBSCP", d => { d.ell(.5, .56, .3, .38, "K"); d.ell(.5, .62, .2, .28, "W"); d.ell(.2, .6, .08, .2, "K", .3); d.ell(.8, .6, .08, .2, "K", -.3); d.circ(.5, .24, .19, "K"); d.circ(.43, .21, .06, "W"); d.circ(.57, .21, .06, "W"); d.circ(.44, .22, .03, "K"); d.circ(.58, .22, .03, "K"); d.poly([.45, .28, .55, .28, .5, .35], "O"); d.rect(.34, .38, .32, .06, "R"); d.rect(.58, .38, .07, .16, "R"); d.ell(.4, .94, .1, .04, "O"); d.ell(.6, .94, .1, .04, "O"); }],
+  ["Auto", 36, "RWCSKYBO", d => { d.rrect(.04, .5, .92, .26, .08, "R"); d.poly([.2, .52, .3, .28, .66, .28, .8, .52], "R"); d.poly([.27, .5, .34, .34, .48, .34, .48, .5], "C"); d.poly([.53, .5, .53, .34, .64, .34, .73, .5], "C"); d.circ(.26, .76, .12, "K"); d.circ(.76, .76, .12, "K"); d.circ(.26, .76, .06, "S"); d.circ(.76, .76, .06, "S"); d.rect(.9, .54, .06, .07, "Y"); d.rect(.04, .56, .05, .07, "O"); d.rect(.1, .64, .8, .03, "W"); d.circ(.9, .15, .08, "Y"); }],
+  ["Burg", 36, "SBRNKWYCG", d => { d.rect(.1, .3, .18, .6, "S"); d.rect(.72, .3, .18, .6, "S"); d.rect(.28, .48, .44, .42, "S"); for (const x of [.1, .18, .72, .8]) d.rect(x, .24, .08, .08, "S"); for (const x of [.3, .42, .54, .62]) d.rect(x, .42, .08, .08, "S"); d.poly([.08, .24, .19, .06, .3, .24], "R"); d.poly([.7, .24, .81, .06, .92, .24], "R"); d.rect(.43, .62, .14, .28, "N"); d.circ(.5, .62, .07, "N"); d.rect(.16, .42, .04, .12, "K"); d.rect(.8, .42, .04, .12, "K"); d.rect(.2, .96, .6, .02, "G"); d.line(.19, .06, .19, -.02, .012, "K"); d.poly([.19, -.01, .3, .02, .19, .05], "Y"); }],
+  ["Pilz", 34, "RWTNYGLK", d => { d.rrect(.38, .52, .24, .38, .05, "T"); d.rect(.36, .52, .28, .08, "N"); d.ell(.5, .38, .44, .3, "R"); d.rect(.06, .38, .88, .12, "R"); d.circ(.28, .3, .08, "W"); d.circ(.55, .2, .07, "W"); d.circ(.74, .36, .07, "W"); d.circ(.42, .43, .045, "W"); d.circ(.86, .45, .03, "W"); d.ell(.5, .92, .3, .045, "G"); d.circ(.2, .86, .05, "L"); d.circ(.8, .87, .04, "Y"); d.circ(.47, .64, .02, "K"); d.circ(.53, .64, .02, "K"); }],
+];
+const NLEV = DRAW.length;
+const ARTCACHE = {};
+function levelArt(n) { const i = (n - 1) % DRAW.length; if (!ARTCACHE[i]) { const [name, sz, pal, fn] = DRAW[i]; ARTCACHE[i] = [name, raster(sz, pal.split(""), fn)]; } return ARTCACHE[i]; }
 
 // ---------- Spiel
 const S = { state: "title", t: 0, lvPage: 0 };
@@ -77,12 +94,12 @@ function buildLevel(n) {
     if (!rem.length) break; rem.forEach(([x, y]) => depth[y][x] = d); left -= rem.length; d++; }
   const avgD = {}; for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const c = grid[y][x]; if (c) { avgD[c.c] = (avgD[c.c] || 0) + Math.max(0, depth[y][x]) / cnt[c.c]; } }
   // Hühner pro Farbe
-  const opts = total < 70 ? [6, 8, 10, 12] : total < 130 ? [8, 10, 12, 16, 20] : [10, 12, 16, 20, 24];
+  const opts = total < 400 ? [8, 10, 12, 16, 20] : [10, 12, 16, 20, 24];
   const chicks = []; let id = 0;
-  for (const c in cnt) { let nn = cnt[c]; while (nn > 0) { let s = opts[Math.floor(r() * opts.length)]; if (s > nn) s = nn; if (nn - s > 0 && nn - s < 4) s = nn; chicks.push({ id: id++, col: c, ammo: s, max: s, key: avgD[c] + (r() - .5) * 2.2, st: "lane", x: 0, y: 0, ph: r() * 6 }); nn -= s; } }
+  for (const c in cnt) { let nn = cnt[c]; while (nn > 0) { let s = opts[Math.floor(r() * opts.length)]; if (s > nn) s = nn; if (nn - s > 0 && nn - s < 4) s = nn; chicks.push({ id: id++, col: c, ammo: s, max: s, key: avgD[c] + (r() - .5) * 4, st: "lane", x: 0, y: 0, ph: r() * 6 }); nn -= s; } }
   chicks.sort((a, b) => a.key - b.key);
   const nl = n <= 2 ? 3 : n <= 8 ? 4 : 5, lanes = Array.from({ length: nl }, () => []); chicks.forEach((c, i) => lanes[i % nl].push(c));
-  const cs = Math.floor(Math.min(250 / nx, 250 / ny)), bw = cs * nx, bh = cs * ny, m = 22, cxB = 205;
+  const cs = Math.min(256 / nx, 256 / ny), bw = cs * nx, bh = cs * ny, m = 22, cxB = 205;
   L = { n, name, grid, nx, ny, cs, bw, bh, bx: cxB - bw / 2, by: 214 - bh / 2, m, total, left: total, lanes, slots: Array(SLOTS).fill(null), belt: [], balls: [], time: 0, maxSlots: 0, hint: n === 1, over: 0, speed: 1, fast: false, tot: chicks.length };
   L.x0 = L.bx - m; L.x1 = L.bx + bw + m; L.y0 = L.by - m; L.y1 = L.by + bh + m; L.a = L.y1 - L.y0; L.b = L.x1 - L.x0; L.len = 2 * L.a + 2 * L.b;
   FX = []; toast = null; S.state = "play";
@@ -125,7 +142,7 @@ function update(dt) {
   if (S.state !== "play" && S.state !== "win" && S.state !== "lose") return;
   const l = L; l.time += dt;
   if (S.state === "play") {
-    const sp = 175 * (l.fast ? 2.2 : 1);
+    const sp = 150 * (l.fast ? 2.2 : 1);
     for (const ch of l.belt) {
       ch.ph += dt * 10; if (ch.kick > 0) ch.kick -= dt;
       if (ch.st === "fly") { ch.t += dt; if (ch.t >= ch.dur) ch.st = "wait"; continue; }
@@ -135,7 +152,7 @@ function update(dt) {
       if (p.side >= 0) { // schießen beim Überqueren einer Zellenmitte
         if (p.side !== ch.lastSide) { ch.lastSide = p.side; ch.lastN = null; }
         const coord = (p.side === 0 || p.side === 2) ? p.y - l.by : p.x - l.bx, n = Math.floor(coord / l.cs - .5);
-        if (ch.lastN === null) ch.lastN = n; else if (n !== ch.lastN) { const cell = n > ch.lastN ? n : ch.lastN; ch.lastN = n; if (fire(ch, p, p.side, cell) && ch.ammo <= 0) { ch.st = "out"; ch.t = 0; ch.ox = p.x; ch.oy = p.y; SFX.bye(); for (let i = 0; i < 10; i++) FX.push({ x: p.x, y: p.y, vx: rnd(-90, 90), vy: rnd(-120, -20), g: 200, r: R() * 6, vr: rnd(-8, 8), life: .7, t: 0, c: PAL[ch.col], sq: 5 }); } }
+        if (ch.lastN === null) ch.lastN = n; else if (n !== ch.lastN) { const up = n > ch.lastN, from = ch.lastN; ch.lastN = n; let hit = false; for (let k = from; k !== n && ch.ammo > 0; k += up ? 1 : -1) { if (fire(ch, p, p.side, up ? k + 1 : k)) hit = true; } if (hit && ch.ammo <= 0) { ch.st = "out"; ch.t = 0; ch.ox = p.x; ch.oy = p.y; SFX.bye(); for (let i = 0; i < 10; i++) FX.push({ x: p.x, y: p.y, vx: rnd(-90, 90), vy: rnd(-120, -20), g: 200, r: R() * 6, vr: rnd(-8, 8), life: .7, t: 0, c: PAL[ch.col], sq: 5 }); } }
       }
       if (ch.s >= l.len && ch.st === "belt") { // Runde zu Ende
         const fi = l.slots.findIndex(x => !x);
@@ -164,34 +181,29 @@ function lose() { if (S.state !== "play") return; S.state = "lose"; L.over = 0; 
 // ======================================================================
 function rr(x, y, w, h, r) { cx.beginPath(); cx.roundRect(x, y, w, h, r); }
 function bgDraw() {
-  const g = cx.createLinearGradient(0, 0, 0, CH); g.addColorStop(0, "#0b1030"); g.addColorStop(1, "#1a0c33"); cx.fillStyle = g; cx.fillRect(0, 0, CW, CH);
-  cx.fillStyle = "rgba(255,255,255,.05)"; for (let i = 0; i < 40; i++) { const x = (i * 137.5 + S.t * (3 + i % 5)) % CW, y = (i * 73.3) % CH; cx.fillRect(x, y, 2 + i % 3, 2 + i % 3); }
+  const g = cx.createLinearGradient(0, 0, 0, CH); g.addColorStop(0, "#7b6af0"); g.addColorStop(1, "#4a38bd"); cx.fillStyle = g; cx.fillRect(0, 0, CW, CH);
+  cx.fillStyle = "rgba(255,255,255,.07)"; for (let i = 0; i < 30; i++) { const x = (i * 137.5 + S.t * (3 + i % 5)) % CW, y = (i * 73.3) % CH; cx.fillRect(x, y, 3 + i % 3, 3 + i % 3); }
 }
 function chick(x, y, sz, col, ammo, o = {}) {
   cx.save(); cx.translate(x, y); const dir = o.dir || 1; if (o.alpha !== undefined) cx.globalAlpha = o.alpha;
   const bob = Math.sin((o.ph || 0)) * 1.6 * (o.bob ? 1 : 0), k = sz / 44; cx.scale(k * dir, k); cx.translate(0, bob);
-  const c = PAL[col];
-  cx.fillStyle = "rgba(0,0,0,.28)"; cx.beginPath(); cx.ellipse(0, 20, 17, 5, 0, 0, TAU); cx.fill();
-  // Füße
-  cx.strokeStyle = "#ff9a3d"; cx.lineWidth = 3; cx.lineCap = "round"; cx.beginPath(); cx.moveTo(-5, 12); cx.lineTo(-6, 20); cx.moveTo(6, 12); cx.lineTo(7, 20); cx.stroke();
-  // Körper
-  const gr = cx.createRadialGradient(-4, -6, 2, 0, 0, 22); gr.addColorStop(0, "#ffffff"); gr.addColorStop(.25, c); gr.addColorStop(1, c); cx.fillStyle = c; cx.strokeStyle = "rgba(0,0,0,.45)"; cx.lineWidth = 2;
-  cx.beginPath(); cx.ellipse(0, 4, 19, 16, 0, 0, TAU); cx.fill(); cx.stroke();
-  cx.fillStyle = "rgba(255,255,255,.35)"; cx.beginPath(); cx.ellipse(-5, -1, 9, 6, -.4, 0, TAU); cx.fill();
-  // Flügel
-  cx.fillStyle = "rgba(0,0,0,.18)"; cx.beginPath(); cx.ellipse(-4, 6, 8, 6, .3, 0, TAU); cx.fill();
-  // Kopf
-  cx.fillStyle = c; cx.beginPath(); cx.arc(11, -9, 9, 0, TAU); cx.fill(); cx.stroke();
-  cx.fillStyle = "#ff3d4d"; cx.beginPath(); cx.arc(8, -19, 3.4, 0, TAU); cx.arc(13, -19.5, 3.4, 0, TAU); cx.arc(17, -17, 3, 0, TAU); cx.fill();
-  cx.fillStyle = "#ffb13d"; cx.beginPath(); cx.moveTo(19, -10); cx.lineTo(27, -7.5); cx.lineTo(19, -5); cx.closePath(); cx.fill();
-  cx.fillStyle = "#12141f"; cx.beginPath(); cx.arc(13, -11, 2.2, 0, TAU); cx.fill(); cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(13.7, -11.7, .8, 0, TAU); cx.fill();
+  const c = o.mystery ? "#8f86c9" : PAL[col], dark = "#2a2260";
+  cx.fillStyle = "rgba(20,10,70,.3)"; cx.beginPath(); cx.ellipse(0, 21, 17, 5, 0, 0, TAU); cx.fill();
+  cx.strokeStyle = "#ff9a3d"; cx.lineWidth = 3.4; cx.lineCap = "round"; cx.beginPath(); cx.moveTo(-6, 13); cx.lineTo(-7, 21); cx.moveTo(6, 13); cx.lineTo(7, 21); cx.stroke();
+  cx.strokeStyle = dark; cx.lineWidth = 2.6; cx.lineJoin = "round";
+  // Kamm + Kopf
+  cx.fillStyle = o.mystery ? "#b3abe0" : "#ff4d5e"; cx.beginPath(); cx.arc(9, -22, 4, 0, TAU); cx.arc(15, -23, 4, 0, TAU); cx.arc(20, -19, 3.4, 0, TAU); cx.fill();
+  cx.fillStyle = c; cx.beginPath(); cx.arc(13, -11, 10.5, 0, TAU); cx.fill(); cx.stroke();
+  cx.fillStyle = "#ffb13d"; cx.beginPath(); cx.moveTo(22, -12); cx.lineTo(31, -9); cx.lineTo(22, -6); cx.closePath(); cx.fill(); cx.stroke();
+  // Körper (glänzend)
+  const gr = cx.createRadialGradient(-6, -4, 2, 0, 4, 24); gr.addColorStop(0, "#ffffffcc"); gr.addColorStop(.35, c); gr.addColorStop(1, c);
+  cx.fillStyle = c; cx.beginPath(); cx.ellipse(0, 4, 21, 18, 0, 0, TAU); cx.fill(); cx.stroke();
+  cx.fillStyle = "rgba(255,255,255,.38)"; cx.beginPath(); cx.ellipse(-8, -4, 10, 6, -.5, 0, TAU); cx.fill();
+  cx.fillStyle = "rgba(0,0,0,.16)"; cx.beginPath(); cx.ellipse(-12, 12, 8, 5, .2, 0, TAU); cx.fill();
+  cx.fillStyle = "#1c1744"; cx.beginPath(); cx.arc(16, -13, 2.5, 0, TAU); cx.fill(); cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(16.8, -13.9, .9, 0, TAU); cx.fill();
   cx.restore();
-  // Munition
-  if (ammo !== undefined && !o.noBadge) { cx.save(); cx.translate(x, y - sz * .72); cx.fillStyle = "rgba(10,12,30,.85)"; cx.strokeStyle = "#fff"; cx.lineWidth = 1.5; const w = Math.max(18, sz * .5); rr(-w / 2, -8, w, 15, 7); cx.fill(); cx.stroke(); cx.fillStyle = "#fff"; cx.font = "900 " + Math.round(Math.max(10, sz * .28)) + "px Arial"; cx.textAlign = "center"; cx.fillText(ammo, 0, 4); cx.restore(); }
-}
-function cubeDraw(x, y, s, col, a = 1) {
-  cx.globalAlpha = a; const c = PAL[col], g = cx.createLinearGradient(x, y, x, y + s); g.addColorStop(0, "#ffffff55"); g.addColorStop(.35, c); g.addColorStop(1, c);
-  cx.fillStyle = c; rr(x + .6, y + .6, s - 1.2, s - 1.2, Math.max(2, s * .22)); cx.fill(); cx.fillStyle = "rgba(255,255,255,.28)"; rr(x + s * .15, y + s * .12, s * .7, s * .26, s * .12); cx.fill(); cx.fillStyle = "rgba(0,0,0,.22)"; cx.fillRect(x + s * .18, y + s * .82, s * .64, s * .08); cx.globalAlpha = 1;
+  // Zahl auf dem Körper
+  const txt = o.mystery ? "?" : ammo; if (txt !== undefined && !o.noBadge) { cx.save(); cx.translate(x - dir * sz * .06, y + sz * .12); cx.font = "900 " + Math.round(sz * .42) + "px Arial"; cx.textAlign = "center"; cx.lineJoin = "round"; cx.lineWidth = Math.max(3, sz * .1); cx.strokeStyle = "#241c5c"; cx.strokeText(txt, 0, 0); cx.fillStyle = "#fff"; cx.fillText(txt, 0, 0); cx.restore(); }
 }
 function neonText(t, x, y, size, col, a = "center") { cx.textAlign = a; cx.font = "900 " + size + "px Arial"; cx.fillStyle = col + "66"; for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) cx.fillText(t, x + dx, y + dy); cx.fillStyle = "#fff"; cx.fillText(t, x, y); cx.strokeStyle = col; cx.lineWidth = Math.max(1, size / 24); cx.strokeText(t, x, y); }
 function btn(x, y, w, h, label, col, fn, fs = 22) { hot.push({ x, y, w, h, fn }); cx.fillStyle = col + "33"; cx.strokeStyle = col; cx.lineWidth = 2.5; rr(x, y, w, h, 14); cx.fill(); cx.stroke(); cx.textAlign = "center"; cx.fillStyle = "#fff"; cx.font = "900 " + fs + "px Arial"; cx.fillText(label, x + w / 2, y + h / 2 + fs * .35); }
@@ -199,12 +211,14 @@ function stars(x, y, n, size = 14) { for (let i = 0; i < 3; i++) { cx.fillStyle 
 function drawPlay() {
   const l = L; cx.save(); if (shakeT > 0) cx.translate(rnd(-3, 3), rnd(-3, 3));
   // Brett-Untergrund
-  cx.fillStyle = "rgba(255,255,255,.05)"; rr(l.bx - 8, l.by - 8, l.bw + 16, l.bh + 16, 12); cx.fill(); cx.strokeStyle = "rgba(255,255,255,.18)"; cx.lineWidth = 2; cx.stroke();
+  cx.fillStyle = "#3a2da6"; rr(l.bx - 10, l.by - 10, l.bw + 20, l.bh + 20, 14); cx.fill(); cx.strokeStyle = "#241a78"; cx.lineWidth = 3; cx.stroke();
+  cx.fillStyle = "rgba(255,255,255,.05)"; rr(l.bx, l.by, l.bw, l.bh, 6); cx.fill();
   // Band
-  cx.strokeStyle = "#1a2147"; cx.lineWidth = 24; rr(l.x0, l.y0, l.b, l.a, 22); cx.stroke(); cx.strokeStyle = "#394694"; cx.lineWidth = 2; rr(l.x0 - 12, l.y0 - 12, l.b + 24, l.a + 24, 30); cx.stroke(); rr(l.x0 + 12, l.y0 + 12, l.b - 24, l.a - 24, 14); cx.stroke();
-  cx.save(); cx.setLineDash([8, 16]); cx.lineDashOffset = -S.t * 60 * (l.fast ? 2 : 1); cx.strokeStyle = "#5568d8"; cx.lineWidth = 3; rr(l.x0, l.y0, l.b, l.a, 22); cx.stroke(); cx.restore();
+  cx.strokeStyle = "#2a1f86"; cx.lineWidth = 30; rr(l.x0, l.y0, l.b, l.a, 24); cx.stroke(); cx.strokeStyle = "#d8cfff"; cx.lineWidth = 24; rr(l.x0, l.y0, l.b, l.a, 24); cx.stroke();
+  cx.strokeStyle = "#a995f8"; cx.lineWidth = 3; cx.lineCap = "round"; cx.lineJoin = "round";
+  { const step = 28, off = (S.t * 40 * (l.fast ? 2 : 1)) % step; for (let sP = off; sP < l.len; sP += step) { const p = pp(sP), side = p.side; const dx = side === 1 ? 1 : side === 3 ? -1 : 0, dy = side === 0 ? -1 : side === 2 ? 1 : 0; cx.beginPath(); cx.moveTo(p.x - dx * 4 - dy * 7, p.y - dy * 4 + dx * 7); cx.lineTo(p.x + dx * 4, p.y + dy * 4); cx.lineTo(p.x - dx * 4 + dy * 7, p.y - dy * 4 - dx * 7); cx.stroke(); } }
   // Würfel
-  for (let y = 0; y < l.ny; y++) for (let x = 0; x < l.nx; x++) { const c = l.grid[y][x]; if (!c || c.dead) continue; cubeDraw(l.bx + x * l.cs, l.by + y * l.cs, l.cs, c.c); }
+  for (let y = 0; y < l.ny; y++) for (let x = 0; x < l.nx; x++) { const c = l.grid[y][x]; if (!c || c.dead) continue; cx.fillStyle = PAL[c.c]; cx.fillRect(l.bx + x * l.cs, l.by + y * l.cs, l.cs + .6, l.cs + .6); }
   // Bälle
   cx.globalCompositeOperation = "lighter"; for (const b of l.balls) { const k = b.t / b.dur, x = b.x + (b.tx - b.x) * k, y = b.y + (b.ty - b.y) * k; const gr = cx.createRadialGradient(x, y, 0, x, y, 10); gr.addColorStop(0, PAL[b.col]); gr.addColorStop(1, PAL[b.col] + "00"); cx.fillStyle = gr; cx.beginPath(); cx.arc(x, y, 10, 0, TAU); cx.fill(); } cx.globalCompositeOperation = "source-over";
   for (const b of l.balls) { const k = b.t / b.dur; cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(b.x + (b.tx - b.x) * k, b.y + (b.ty - b.y) * k, 3, 0, TAU); cx.fill(); }
@@ -219,23 +233,23 @@ function drawPlay() {
   }
   // Warteplätze
   cx.fillStyle = "rgba(255,255,255,.55)"; cx.font = "bold 12px Arial"; cx.textAlign = "center"; cx.fillText("Warteplätze", PANEL_X + PANEL_W / 2, 316);
-  for (let i = 0; i < SLOTS; i++) { const p = slotPos(i); cx.fillStyle = "rgba(255,255,255,.07)"; cx.strokeStyle = l.slots[i] ? "#ffd23a88" : "rgba(255,255,255,.22)"; cx.lineWidth = 2; rr(p.x - 29, p.y - 31, 58, 62, 12); cx.fill(); cx.stroke();
+  for (let i = 0; i < SLOTS; i++) { const p = slotPos(i); cx.fillStyle = "rgba(30,15,110,.35)"; cx.strokeStyle = l.slots[i] ? "#ffd23a" : "rgba(255,255,255,.35)"; cx.lineWidth = 2; rr(p.x - 29, p.y - 31, 58, 62, 12); cx.fill(); cx.stroke();
     const ch = l.slots[i]; if (ch) { hot.push({ x: p.x - 29, y: p.y - 31, w: 58, h: 62, fn: () => tapSlot(i) }); if (ch.st === "fly2") { const k = Math.min(1, ch.t / ch.dur), e = k * k * (3 - 2 * k); chick(ch.fx + (p.x - ch.fx) * e, ch.fy + (p.y - ch.fy) * e - Math.sin(k * Math.PI) * 40, 40, ch.col, ch.ammo, { ph: ch.ph, bob: 1 }); } else chick(p.x, p.y + 3, 40, ch.col, ch.ammo, { ph: ch.ph, bob: 1 }); } }
   // Hühner-Reihen
   for (let i = 0; i < l.lanes.length; i++) { const q = l.lanes[i], x = laneX(i), w = Math.min(78, PANEL_W / l.lanes.length);
-    cx.fillStyle = "rgba(255,255,255,.04)"; rr(x - w / 2 + 3, 58, w - 6, 244, 12); cx.fill();
-    const vis = Math.min(q.length, 4); for (let j = vis - 1; j >= 0; j--) { const y = LANE_Y - j * LANE_DY, sz = j === 0 ? 46 : 38; chick(x, y, sz, q[j].col, q[j].ammo, { alpha: j === 0 ? 1 : .88, ph: q[j].ph + S.t * 3, bob: j === 0 }); }
+    cx.fillStyle = "rgba(30,15,110,.35)"; rr(x - w / 2 + 3, 58, w - 6, 244, 14); cx.fill();
+    const vis = Math.min(q.length, 4); for (let j = vis - 1; j >= 0; j--) { const y = LANE_Y - j * LANE_DY, sz = j === 0 ? 46 : 38; chick(x, y, sz, j >= 2 ? "V" : q[j].col, q[j].ammo, { alpha: 1, ph: q[j].ph + S.t * 3, bob: j === 0, mystery: j >= 2 }); }
     if (q.length > 4) { cx.fillStyle = "#fff"; cx.font = "bold 12px Arial"; cx.textAlign = "center"; cx.fillText("+" + (q.length - 4), x, 72); }
     if (q.length) hot.push({ x: x - w / 2, y: 100, w, h: 200, fn: () => tapLane(i) }); }
   // Teilchen
   for (const f of FX) { cx.save(); cx.globalAlpha = Math.max(0, 1 - f.t / f.life); cx.translate(f.x, f.y); cx.rotate(f.r); cx.fillStyle = f.c; cx.fillRect(-f.sq / 2, -f.sq / 2, f.sq, f.sq); cx.restore(); }
   cx.restore();
   // Kopfzeile
-  cx.fillStyle = "rgba(0,0,0,.35)"; cx.fillRect(0, 0, 800, 34); cx.fillStyle = "#fff"; cx.font = "900 17px Arial"; cx.textAlign = "left"; cx.fillText("Level " + l.n, 12, 23);
+  cx.fillStyle = "rgba(30,15,100,.55)"; cx.fillRect(0, 0, 800, 34); cx.fillStyle = "#fff"; cx.font = "900 17px Arial"; cx.textAlign = "left"; cx.fillText("Level " + l.n, 12, 23);
   const pr = 1 - l.left / l.total; cx.fillStyle = "rgba(255,255,255,.15)"; rr(86, 12, 170, 12, 6); cx.fill(); cx.fillStyle = "#6bff9a"; rr(86, 12, Math.max(8, 170 * pr), 12, 6); cx.fill(); cx.fillStyle = "#fff"; cx.font = "bold 11px Arial"; cx.textAlign = "left"; cx.fillText(l.left + " Würfel übrig", 264, 23);
   cx.textAlign = "left"; cx.fillStyle = "#ffe14d"; cx.fillText("Band " + l.belt.length + "/" + CAP, 380, 23);
   btn(486, 4, 54, 26, "⟲", "#ffffff", () => buildLevel(l.n), 16); btn(546, 4, 54, 26, l.fast ? "▶▶" : "▶", l.fast ? "#ffd23a" : "#ffffff", () => { l.fast = !l.fast; }, 14);
-  if (l.hint) { cx.fillStyle = "rgba(0,0,0,.62)"; rr(PANEL_X, 100, PANEL_W, 70, 12); cx.fill(); cx.fillStyle = "#fff"; cx.font = "bold 14px Arial"; cx.textAlign = "center"; cx.fillText("Tippe ein Huhn unten in der Reihe an!", PANEL_X + PANEL_W / 2, 126); cx.fillStyle = "#9fe8ff"; cx.font = "13px Arial"; cx.fillText("Es läuft ums Bild und schießt Würfel in seiner Farbe ab.", PANEL_X + PANEL_W / 2, 148); }
+  if (l.hint) { cx.fillStyle = "rgba(0,0,0,.62)"; rr(PANEL_X, 100, PANEL_W, 70, 12); cx.fill(); cx.fillStyle = "#fff"; cx.font = "bold 14px Arial"; cx.textAlign = "center"; cx.fillText("Tippe das vorderste Huhn in einer Reihe an!", PANEL_X + PANEL_W / 2, 126); cx.fillStyle = "#9fe8ff"; cx.font = "13px Arial"; cx.fillText("Es läuft ums Bild und schießt Würfel in seiner Farbe ab.", PANEL_X + PANEL_W / 2, 148); }
   if (toast) { cx.fillStyle = "rgba(255,70,90,.9)"; rr(400 - 90, 54, 180, 30, 14); cx.fill(); cx.fillStyle = "#fff"; cx.font = "bold 14px Arial"; cx.textAlign = "center"; cx.fillText(toast.txt, 400, 74); }
 }
 function drawTitle() {
