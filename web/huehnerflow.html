@@ -14,8 +14,8 @@ canvas{position:fixed;left:0;top:0}
 //  HÜHNER-FLOW – Hühner aufs Band schicken, Farben passend abräumen
 // =====================================================================
 const cv = document.getElementById("cv"), cx = cv.getContext("2d");
-let CW = 800, CH = 400, DPR = 1; const V = { s: 1, ox: 0, oy: 0 };
-function resize() { DPR = Math.min(2, devicePixelRatio || 1); CW = innerWidth; CH = innerHeight; cv.style.width = CW + "px"; cv.style.height = CH + "px"; cv.width = Math.round(CW * DPR); cv.height = Math.round(CH * DPR); V.s = Math.min(CW / 800, CH / 400); V.ox = (CW - 800 * V.s) / 2; V.oy = (CH - 400 * V.s) / 2; }
+let CW = 400, CH = 800, DPR = 1; const V = { s: 1, ox: 0, oy: 0 };
+function resize() { DPR = Math.min(2, devicePixelRatio || 1); CW = innerWidth; CH = innerHeight; cv.style.width = CW + "px"; cv.style.height = CH + "px"; cv.width = Math.round(CW * DPR); cv.height = Math.round(CH * DPR); V.s = Math.min(CW / 400, CH / 800); V.ox = (CW - 400 * V.s) / 2; V.oy = (CH - 800 * V.s) / 2; }
 addEventListener("resize", resize); resize();
 const R = Math.random, TAU = Math.PI * 2, rnd = (a, b) => a + R() * (b - a);
 function rngf(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
@@ -82,7 +82,7 @@ function levelArt(n) { const i = (n - 1) % DRAW.length; if (!ARTCACHE[i]) { cons
 const S = { state: "title", t: 0, lvPage: 0 };
 let L = null, FX = [], hot = [], shakeT = 0, toast = null;
 const SLOTS = 5, CAP = 5;
-const PU = [{ name: "Extra-Platz", lv: 3, cost: 30 }, { name: "Hand", lv: 5, cost: 40 }, { name: "Mischen", lv: 8, cost: 25 }, { name: "Farbblitz", lv: 11, cost: 60 }];
+const PU = [{ name: "Platz +", lv: 3, cost: 30 }, { name: "Hand", lv: 5, cost: 40 }, { name: "Mischen", lv: 8, cost: 25 }, { name: "Farbblitz", lv: 11, cost: 60 }];
 function buildLevel(n) {
   const [name, rows] = levelArt(n), r = rngf(n * 104729 + 7), ny = rows.length, nx = Math.max(...rows.map(s => s.length));
   const grid = []; let total = 0; const cnt = {};
@@ -100,8 +100,8 @@ function buildLevel(n) {
   for (const c in cnt) { let nn = cnt[c]; while (nn > 0) { let s = opts[Math.floor(r() * opts.length)]; if (s > nn) s = nn; if (nn - s > 0 && nn - s < 4) s = nn; chicks.push({ id: id++, col: c, ammo: s, max: s, key: avgD[c] + (r() - .5) * 4, st: "lane", x: 0, y: 0, ph: r() * 6 }); nn -= s; } }
   chicks.sort((a, b) => a.key - b.key);
   const nl = n <= 2 ? 3 : n <= 8 ? 4 : 5, lanes = Array.from({ length: nl }, () => []); chicks.forEach((c, i) => lanes[i % nl].push(c));
-  const cs = Math.min(256 / nx, 256 / ny), bw = cs * nx, bh = cs * ny, m = 22, cxB = 205;
-  L = { n, name, grid, nx, ny, cs, bw, bh, bx: cxB - bw / 2, by: 214 - bh / 2, m, total, left: total, lanes, slots: Array(SLOTS).fill(null), belt: [], balls: [], time: 0, maxSlots: 0, hint: n === 1, over: 0, speed: 1, fast: false, tot: chicks.length };
+  const cs = Math.min(296 / nx, 296 / ny), bw = cs * nx, bh = cs * ny, m = 22, cxB = 200;
+  L = { n, name, grid, nx, ny, cs, bw, bh, bx: cxB - bw / 2, by: 258 - bh / 2, m, total, left: total, lanes, slots: Array(SLOTS).fill(null), belt: [], balls: [], time: 0, maxSlots: 0, hint: n === 1, over: 0, speed: 1, fast: false, tot: chicks.length };
   L.x0 = L.bx - m; L.x1 = L.bx + bw + m; L.y0 = L.by - m; L.y1 = L.by + bh + m; L.a = L.y1 - L.y0; L.b = L.x1 - L.x0; L.len = 2 * L.a + 2 * L.b;
   FX = []; toast = null; S.state = "play"; { const nu = PU.findIndex(q => q.lv === n); if (nu >= 0) toast = { t: 0, txt: "Neu: " + PU[nu].name + "!" }; }
 }
@@ -113,11 +113,11 @@ function pp(s) { // Punkt auf dem Band
   return { x: l.x1 - s, y: l.y1, side: 3 };
 }
 // Positionen im rechten Bereich
-const PANEL_X = 425, PANEL_W = 300;
-function laneX(i) { const w = Math.min(78, PANEL_W / L.lanes.length), tw = w * L.lanes.length; return PANEL_X + (PANEL_W - tw) / 2 + (i + .5) * w; }
-const LANE_Y = 262, LANE_DY = 47;
-function slotW() { return Math.min(52, (PANEL_W - (L.slots.length - 1) * 6) / L.slots.length); }
-function slotPos(i) { const w = slotW(), g = 6, n = L.slots.length, tw = n * w + (n - 1) * g; return { x: PANEL_X + (PANEL_W - tw) / 2 + i * (w + g) + w / 2, y: 352 }; }
+const PANEL_X = 20, PANEL_W = 360;
+function laneX(i) { const w = Math.min(76, PANEL_W / L.lanes.length), tw = w * L.lanes.length; return PANEL_X + (PANEL_W - tw) / 2 + (i + .5) * w; }
+const LANE_Y = 474, LANE_DY = 47;
+function slotW() { return Math.min(56, (PANEL_W - (L.slots.length - 1) * 6) / L.slots.length); }
+function slotPos(i) { const w = slotW(), g = 6, n = L.slots.length, tw = n * w + (n - 1) * g; return { x: PANEL_X + (PANEL_W - tw) / 2 + i * (w + g) + w / 2, y: 698 }; }
 
 function beltCount() { return L.belt.length; }
 function sendToBelt(ch, fromX, fromY) {
@@ -200,27 +200,26 @@ function superPick(px, py) {
 }
 function puIcon(k, x, y) {
   cx.save(); cx.translate(x, y); cx.fillStyle = "#fff"; cx.strokeStyle = "#fff"; cx.lineWidth = 2; cx.lineCap = "round";
-  if (k === 0) { for (let i = -1; i <= 1; i++) { cx.fillRect(i * 10 - 4, 3, 8, 8); } cx.fillStyle = "#ffd23a"; cx.beginPath(); cx.arc(0, -6, 7, 0, TAU); cx.fill(); cx.strokeStyle = "#5b3fb0"; cx.lineWidth = 2.4; cx.beginPath(); cx.moveTo(-3.5, -6); cx.lineTo(3.5, -6); cx.moveTo(0, -9.5); cx.lineTo(0, -2.5); cx.stroke(); }
+  if (k === 0) { for (let i = -1; i <= 1; i++) { cx.fillRect(i * 9 - 3.5, 3, 7, 8); } cx.fillStyle = "#ffd23a"; cx.beginPath(); cx.arc(0, -6, 7, 0, TAU); cx.fill(); cx.strokeStyle = "#5b3fb0"; cx.lineWidth = 2.4; cx.beginPath(); cx.moveTo(-3.5, -6); cx.lineTo(3.5, -6); cx.moveTo(0, -9.5); cx.lineTo(0, -2.5); cx.stroke(); }
   else if (k === 1) { cx.beginPath(); cx.moveTo(-6, -11); cx.lineTo(-6, 9); cx.lineTo(-1.5, 5); cx.lineTo(2, 13); cx.lineTo(5.5, 11.5); cx.lineTo(2, 4); cx.lineTo(8, 4); cx.closePath(); cx.fill(); }
   else if (k === 2) { cx.beginPath(); cx.moveTo(-10, -7); cx.lineTo(9, 7); cx.moveTo(-10, 7); cx.lineTo(9, -7); cx.stroke(); cx.beginPath(); cx.moveTo(4, 8); cx.lineTo(10, 8); cx.lineTo(10, 2); cx.moveTo(4, -8); cx.lineTo(10, -8); cx.lineTo(10, -2); cx.stroke(); }
   else { cx.fillStyle = "#ffd23a"; cx.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 5 : 12, a = -Math.PI / 2 + i * Math.PI / 5; i ? cx.lineTo(Math.cos(a) * r, Math.sin(a) * r) : cx.moveTo(Math.cos(a) * r, Math.sin(a) * r); } cx.closePath(); cx.fill(); }
   cx.restore();
 }
 function drawPU() {
-  const l = L, X = 738, W = 52, H = 57; cx.textAlign = "center";
+  const l = L, W = 86, H = 52, Y = 736, X0 = 16, GAP = 8; cx.textAlign = "center";
   for (let k = 0; k < 4; k++) {
-    const q = PU[k], y = 60 + k * 61, locked = l.n < q.lv, can = !locked && (SAVE.coins || 0) >= q.cost && !(k === 0 && l.trayUsed), act = l.pick === k;
-    cx.globalAlpha = locked ? .5 : can ? 1 : .6; cx.fillStyle = act ? "#ffd23a" : locked ? "rgba(30,15,110,.45)" : "rgba(255,255,255,.22)"; cx.strokeStyle = act ? "#fff" : locked ? "rgba(255,255,255,.2)" : "rgba(255,255,255,.7)"; cx.lineWidth = 2; rr(X, y, W, H, 12); cx.fill(); cx.stroke();
-    if (locked) { cx.fillStyle = "#fff"; cx.font = "900 15px Arial"; cx.fillText("Lv " + q.lv, X + W / 2, y + 26); cx.font = "9px Arial"; cx.fillText(q.name, X + W / 2, y + 42); }
-    else { puIcon(k, X + W / 2, y + 17); cx.fillStyle = act ? "#2a2260" : "#fff"; cx.font = "bold 9px Arial"; cx.fillText(q.name, X + W / 2, y + 36);
-      if (k === 0 && l.trayUsed) { cx.font = "bold 10px Arial"; cx.fillText("benutzt", X + W / 2, y + 50); } else { cx.fillStyle = "#ffd23a"; cx.beginPath(); cx.arc(X + 15, y + 47, 5, 0, TAU); cx.fill(); cx.strokeStyle = "#b8860b"; cx.lineWidth = 1.2; cx.stroke(); cx.fillStyle = act ? "#2a2260" : "#fff"; cx.font = "bold 12px Arial"; cx.textAlign = "left"; cx.fillText(q.cost, X + 23, y + 51); cx.textAlign = "center"; } }
-    cx.globalAlpha = 1; if (!locked) hot.push({ x: X, y, w: W, h: H, fn: () => usePU(k) });
+    const q = PU[k], X = X0 + k * (W + GAP), locked = l.n < q.lv, can = !locked && (SAVE.coins || 0) >= q.cost && !(k === 0 && l.trayUsed), act = l.pick === k;
+    cx.globalAlpha = locked ? .5 : can ? 1 : .6; cx.fillStyle = act ? "#ffd23a" : locked ? "rgba(30,15,110,.45)" : "rgba(255,255,255,.22)"; cx.strokeStyle = act ? "#fff" : locked ? "rgba(255,255,255,.2)" : "rgba(255,255,255,.7)"; cx.lineWidth = 2; rr(X, Y, W, H, 12); cx.fill(); cx.stroke();
+    if (locked) { cx.fillStyle = "#fff"; cx.font = "900 15px Arial"; cx.fillText("Lv " + q.lv, X + W / 2, Y + 24); cx.font = "10px Arial"; cx.fillText(q.name, X + W / 2, Y + 41); }
+    else { puIcon(k, X + 22, Y + 26); cx.fillStyle = act ? "#2a2260" : "#fff"; cx.font = "bold 10px Arial"; cx.textAlign = "center"; cx.fillText(q.name, X + 58, Y + 22);
+      if (k === 0 && l.trayUsed) { cx.font = "bold 10px Arial"; cx.fillText("benutzt", X + 58, Y + 40); } else { cx.fillStyle = "#ffd23a"; cx.beginPath(); cx.arc(X + 47, Y + 37, 5, 0, TAU); cx.fill(); cx.strokeStyle = "#b8860b"; cx.lineWidth = 1.2; cx.stroke(); cx.fillStyle = act ? "#2a2260" : "#fff"; cx.font = "bold 13px Arial"; cx.textAlign = "left"; cx.fillText(q.cost, X + 56, Y + 42); cx.textAlign = "center"; } }
+    cx.globalAlpha = 1; if (!locked) hot.push({ x: X, y: Y, w: W, h: H, fn: () => usePU(k) });
   }
-  if (l.pick) { cx.fillStyle = "#ffd23a"; rr(PANEL_X - 10, 38, PANEL_W + 20, 18, 9); cx.fill(); cx.fillStyle = "#2a2260"; cx.font = "bold 12px Arial"; cx.textAlign = "center"; cx.fillText(l.pick === 1 ? "Tippe ein Huhn aus einer Reihe" : "Tippe eine Farbe im Bild", PANEL_X + PANEL_W / 2, 51); }
 }
 function win() {
   const l = L, stars = l.maxSlots <= 2 ? 3 : l.maxSlots <= 4 ? 2 : 1; const old = SAVE.stars[l.n] || 0; SAVE.stars[l.n] = Math.max(old, stars); l.stars = stars; l.gain = (old ? 10 : 20) + stars * 10; SAVE.coins = (SAVE.coins || 0) + l.gain; if (l.n + 1 > SAVE.unlocked && l.n < NLEV) SAVE.unlocked = l.n + 1; save();
-  S.state = "win"; l.over = 0; SFX.win(); for (let i = 0; i < 70; i++) FX.push({ x: 400 + rnd(-200, 200), y: -10, vx: rnd(-30, 30), vy: rnd(40, 160), g: 120, r: R() * 6, vr: rnd(-6, 6), life: 2.2, t: 0, c: Object.values(PAL)[Math.floor(R() * 9)], sq: rnd(4, 8) });
+  S.state = "win"; l.over = 0; SFX.win(); for (let i = 0; i < 70; i++) FX.push({ x: 200 + rnd(-170, 170), y: -10, vx: rnd(-30, 30), vy: rnd(40, 160), g: 120, r: R() * 6, vr: rnd(-6, 6), life: 2.2, t: 0, c: Object.values(PAL)[Math.floor(R() * 9)], sq: rnd(4, 8) });
 }
 function lose() { if (S.state !== "play") return; S.state = "lose"; L.over = 0; SFX.lose(); shakeT = .5; }
 
@@ -279,49 +278,51 @@ function drawPlay() {
     else { const p = pp(ch.s); x = p.x; y = p.y; dir = p.side === 0 ? -1 : p.side === 1 ? 1 : p.side === 2 ? 1 : -1; }
     chick(x, y, 38, ch.col, ch.st === "out" ? undefined : ch.ammo, { dir, ph: ch.ph, bob: 1, alpha: a, noBadge: ch.st === "out" });
   }
+  // Hühner-Reihen (unter dem Bild)
+  for (let i = 0; i < l.lanes.length; i++) { const q = l.lanes[i], x = laneX(i), w = Math.min(76, PANEL_W / l.lanes.length);
+    cx.fillStyle = "rgba(30,15,110,.35)"; rr(x - w / 2 + 3, 446, w - 6, 206, 14); cx.fill();
+    const vis = Math.min(q.length, 4); for (let j = vis - 1; j >= 0; j--) { const y = LANE_Y + j * LANE_DY, sz = j === 0 ? 46 : 40; chick(x, y, sz, q[j].col, q[j].ammo, { alpha: 1, ph: q[j].ph + S.t * 3, bob: j === 0 }); }
+    if (q.length > 4) { cx.fillStyle = "#fff"; cx.font = "bold 12px Arial"; cx.textAlign = "center"; cx.fillText("+" + (q.length - 4), x, 646); }
+    if (q.length && l.pick !== 1) hot.push({ x: x - w / 2, y: 446, w, h: 206, fn: () => tapLane(i) });
+    if (l.pick === 1) for (let j = 0; j < vis; j++) hot.push({ x: x - w / 2, y: LANE_Y + j * LANE_DY - 24, w, h: 47, fn: () => handPick(i, j) }); }
   // Warteplätze
-  cx.fillStyle = "rgba(255,255,255,.55)"; cx.font = "bold 12px Arial"; cx.textAlign = "center"; cx.fillText("Warteplätze", PANEL_X + PANEL_W / 2, 316);
-  for (let i = 0; i < l.slots.length; i++) { const p = slotPos(i), sw = slotW(); cx.fillStyle = "rgba(30,15,110,.35)"; cx.strokeStyle = l.slots[i] ? "#ffd23a" : "rgba(255,255,255,.35)"; cx.lineWidth = 2; rr(p.x - sw / 2, p.y - 31, sw, 62, 12); cx.fill(); cx.stroke();
-    const ch = l.slots[i]; if (ch) { hot.push({ x: p.x - sw / 2, y: p.y - 31, w: sw, h: 62, fn: () => tapSlot(i) }); if (ch.st === "fly2") { const k = Math.min(1, ch.t / ch.dur), e = k * k * (3 - 2 * k); chick(ch.fx + (p.x - ch.fx) * e, ch.fy + (p.y - ch.fy) * e - Math.sin(k * Math.PI) * 40, 40, ch.col, ch.ammo, { ph: ch.ph, bob: 1 }); } else chick(p.x, p.y + 3, 40, ch.col, ch.ammo, { ph: ch.ph, bob: 1 }); } }
-  // Hühner-Reihen
-  for (let i = 0; i < l.lanes.length; i++) { const q = l.lanes[i], x = laneX(i), w = Math.min(78, PANEL_W / l.lanes.length);
-    cx.fillStyle = "rgba(30,15,110,.35)"; rr(x - w / 2 + 3, 58, w - 6, 244, 14); cx.fill();
-    const vis = Math.min(q.length, 4); for (let j = vis - 1; j >= 0; j--) { const y = LANE_Y - j * LANE_DY, sz = j === 0 ? 46 : 38; chick(x, y, sz, j >= 2 ? "V" : q[j].col, q[j].ammo, { alpha: 1, ph: q[j].ph + S.t * 3, bob: j === 0, mystery: j >= 2 }); }
-    if (q.length > 4) { cx.fillStyle = "#fff"; cx.font = "bold 12px Arial"; cx.textAlign = "center"; cx.fillText("+" + (q.length - 4), x, 72); }
-    if (q.length && l.pick !== 1) hot.push({ x: x - w / 2, y: 100, w, h: 200, fn: () => tapLane(i) }); if (l.pick === 1) for (let j = 0; j < vis; j++) hot.push({ x: x - w / 2, y: LANE_Y - j * LANE_DY - 24, w, h: 47, fn: () => handPick(i, j) }); }
+  cx.fillStyle = "rgba(255,255,255,.7)"; cx.font = "bold 12px Arial"; cx.textAlign = "center"; cx.fillText("Warteplätze", 200, 668);
+  for (let i = 0; i < l.slots.length; i++) { const p = slotPos(i), sw = slotW(); cx.fillStyle = "rgba(30,15,110,.35)"; cx.strokeStyle = l.slots[i] ? "#ffd23a" : "rgba(255,255,255,.35)"; cx.lineWidth = 2; rr(p.x - sw / 2, p.y - 27, sw, 54, 12); cx.fill(); cx.stroke();
+    const ch = l.slots[i]; if (ch) { hot.push({ x: p.x - sw / 2, y: p.y - 27, w: sw, h: 54, fn: () => tapSlot(i) }); if (ch.st === "fly2") { const k = Math.min(1, ch.t / ch.dur), e = k * k * (3 - 2 * k); chick(ch.fx + (p.x - ch.fx) * e, ch.fy + (p.y - ch.fy) * e - Math.sin(k * Math.PI) * 40, 38, ch.col, ch.ammo, { ph: ch.ph, bob: 1 }); } else chick(p.x, p.y + 2, 38, ch.col, ch.ammo, { ph: ch.ph, bob: 1 }); } }
   drawPU(); if (l.pick === 3) hot.push({ x: l.bx, y: l.by, w: l.bw, h: l.bh, fn: (px, py) => superPick(px, py) });
   // Teilchen
   for (const f of FX) { cx.save(); cx.globalAlpha = Math.max(0, 1 - f.t / f.life); cx.translate(f.x, f.y); cx.rotate(f.r); cx.fillStyle = f.c; cx.fillRect(-f.sq / 2, -f.sq / 2, f.sq, f.sq); cx.restore(); }
   cx.restore();
   // Kopfzeile
-  cx.fillStyle = "rgba(30,15,100,.55)"; cx.fillRect(0, 0, 800, 34); cx.fillStyle = "#fff"; cx.font = "900 17px Arial"; cx.textAlign = "left"; cx.fillText("Level " + l.n, 12, 23);
-  const pr = 1 - l.left / l.total; cx.fillStyle = "rgba(255,255,255,.15)"; rr(86, 12, 170, 12, 6); cx.fill(); cx.fillStyle = "#6bff9a"; rr(86, 12, Math.max(8, 170 * pr), 12, 6); cx.fill(); cx.fillStyle = "#fff"; cx.font = "bold 11px Arial"; cx.textAlign = "left"; cx.fillText(l.left + " Würfel übrig", 264, 23);
-  cx.textAlign = "left"; cx.fillStyle = "#ffe14d"; cx.fillText("Band " + l.belt.length + "/" + CAP, 380, 23); cx.fillStyle = "#ffd23a"; cx.beginPath(); cx.arc(626, 18, 7, 0, TAU); cx.fill(); cx.strokeStyle = "#b8860b"; cx.lineWidth = 1.5; cx.stroke(); cx.fillStyle = "#fff"; cx.font = "900 15px Arial"; cx.fillText(SAVE.coins || 0, 638, 23);
-  btn(486, 4, 54, 26, "⟲", "#ffffff", () => buildLevel(l.n), 16); btn(546, 4, 54, 26, l.fast ? "▶▶" : "▶", l.fast ? "#ffd23a" : "#ffffff", () => { l.fast = !l.fast; }, 14);
-  if (l.hint) { cx.fillStyle = "rgba(0,0,0,.62)"; rr(PANEL_X, 100, PANEL_W, 70, 12); cx.fill(); cx.fillStyle = "#fff"; cx.font = "bold 13px Arial"; cx.textAlign = "center"; cx.fillText("Tippe das vorderste Huhn an!", PANEL_X + PANEL_W / 2, 126); cx.fillStyle = "#9fe8ff"; cx.font = "12px Arial"; cx.fillText("Es schießt Würfel seiner Farbe ab.", PANEL_X + PANEL_W / 2, 148); }
-  if (toast) { cx.fillStyle = "rgba(255,70,90,.9)"; rr(400 - 90, 54, 180, 30, 14); cx.fill(); cx.fillStyle = "#fff"; cx.font = "bold 14px Arial"; cx.textAlign = "center"; cx.fillText(toast.txt, 400, 74); }
+  cx.fillStyle = "rgba(30,15,100,.55)"; cx.fillRect(0, 0, 400, 72); cx.fillStyle = "#fff"; cx.font = "900 17px Arial"; cx.textAlign = "left"; cx.fillText("Level " + l.n, 12, 26);
+  cx.fillStyle = "#ffd23a"; cx.beginPath(); cx.arc(106, 20, 7, 0, TAU); cx.fill(); cx.strokeStyle = "#b8860b"; cx.lineWidth = 1.5; cx.stroke(); cx.fillStyle = "#fff"; cx.font = "900 15px Arial"; cx.fillText(SAVE.coins || 0, 118, 26);
+  cx.fillStyle = "#ffe14d"; cx.font = "bold 12px Arial"; cx.fillText("Band " + l.belt.length + "/" + CAP, 176, 25);
+  if (l.pick || l.hint) { cx.fillStyle = "#ffd23a"; rr(10, 44, 270, 22, 11); cx.fill(); cx.fillStyle = "#2a2260"; cx.font = "bold 12px Arial"; cx.textAlign = "center"; cx.fillText(l.pick === 1 ? "Tippe ein Huhn aus einer Reihe" : l.pick === 3 ? "Tippe eine Farbe im Bild" : "Tippe das vorderste Huhn unten an!", 145, 59); }
+  else { const pr = 1 - l.left / l.total; cx.fillStyle = "rgba(255,255,255,.18)"; rr(12, 50, 150, 11, 6); cx.fill(); cx.fillStyle = "#6bff9a"; rr(12, 50, Math.max(8, 150 * pr), 11, 6); cx.fill(); cx.fillStyle = "#fff"; cx.font = "bold 11px Arial"; cx.textAlign = "left"; cx.fillText(l.left + " Würfel übrig", 170, 60); }
+  btn(296, 44, 46, 24, "⟲", "#ffffff", () => buildLevel(l.n), 15); btn(348, 44, 46, 24, l.fast ? "▶▶" : "▶", l.fast ? "#ffd23a" : "#ffffff", () => { l.fast = !l.fast; }, 13);
+  if (toast) { cx.fillStyle = "rgba(255,70,90,.92)"; rr(100, 76, 200, 28, 14); cx.fill(); cx.fillStyle = "#fff"; cx.font = "bold 14px Arial"; cx.textAlign = "center"; cx.fillText(toast.txt, 200, 95); }
 }
 function drawTitle() {
-  neonText("HÜHNER", 400, 92, 58, "#ffd23a"); neonText("FLOW", 400, 148, 58, "#4de8ff");
-  chick(210, 120, 90, "Y", undefined, { ph: S.t * 6, bob: 1 }); chick(590, 120, 90, "R", undefined, { ph: S.t * 6 + 2, bob: 1, dir: -1 });
-  btn(290, 186, 220, 58, "SPIELEN  ·  Lv " + SAVE.unlocked, "#6bff9a", () => buildLevel(SAVE.unlocked)); btn(290, 254, 220, 46, "Level wählen", "#ffe14d", () => { S.state = "levels"; });
-  cx.textAlign = "center"; cx.fillStyle = "#9fb4d8"; cx.font = "14px Arial"; cx.fillText("Schicke die Hühner aufs Band und räume das Bild ab!", 400, 340);
+  neonText("HÜHNER", 200, 200, 64, "#ffd23a"); neonText("FLOW", 200, 270, 64, "#4de8ff");
+  chick(110, 340, 90, "Y", undefined, { ph: S.t * 6, bob: 1 }); chick(290, 340, 90, "R", undefined, { ph: S.t * 6 + 2, bob: 1, dir: -1 });
+  btn(60, 430, 280, 62, "SPIELEN  ·  Lv " + SAVE.unlocked, "#6bff9a", () => buildLevel(SAVE.unlocked)); btn(60, 506, 280, 50, "Level wählen", "#ffe14d", () => { S.state = "levels"; });
+  cx.textAlign = "center"; cx.fillStyle = "#e0d9ff"; cx.font = "14px Arial"; cx.fillText("Schicke die Hühner aufs Band", 200, 610); cx.fillText("und räume das Bild ab!", 200, 632);
 }
 function drawLevels() {
-  neonText("Levels", 400, 50, 34, "#ffe14d"); const cols = 10, w = 62, gap = 8, tx = 400 - (cols * (w + gap) - gap) / 2;
-  for (let i = 1; i <= NLEV; i++) { const x = tx + ((i - 1) % cols) * (w + gap), y = 84 + Math.floor((i - 1) / cols) * (w + gap), ok = i <= SAVE.unlocked; if (ok) hot.push({ x, y, w, h: w, fn: () => buildLevel(i) });
-    cx.fillStyle = ok ? "rgba(107,255,154,.16)" : "rgba(255,255,255,.05)"; cx.strokeStyle = ok ? "#6bff9a" : "#3a4166"; cx.lineWidth = 2.5; rr(x, y, w, w, 12); cx.fill(); cx.stroke();
-    cx.fillStyle = ok ? "#fff" : "#5b628a"; cx.font = "900 20px Arial"; cx.textAlign = "center"; cx.fillText(ok ? i : "🔒", x + w / 2, y + 30); if (ok) stars(x + w / 2, y + 52, SAVE.stars[i] || 0, 12); }
-  btn(320, 310, 160, 46, "Zurück", "#6bff9a", () => { S.state = "title"; });
+  neonText("Levels", 200, 80, 38, "#ffe14d"); const cols = 4, w = 74, gap = 12, tx = 200 - (cols * (w + gap) - gap) / 2;
+  for (let i = 1; i <= NLEV; i++) { const x = tx + ((i - 1) % cols) * (w + gap), y = 120 + Math.floor((i - 1) / cols) * (w + gap), ok = i <= SAVE.unlocked; if (ok) hot.push({ x, y, w, h: w, fn: () => buildLevel(i) });
+    cx.fillStyle = ok ? "rgba(107,255,154,.2)" : "rgba(255,255,255,.07)"; cx.strokeStyle = ok ? "#6bff9a" : "#7a70c0"; cx.lineWidth = 2.5; rr(x, y, w, w, 12); cx.fill(); cx.stroke();
+    cx.fillStyle = ok ? "#fff" : "#9a90d8"; cx.font = "900 22px Arial"; cx.textAlign = "center"; cx.fillText(ok ? i : "🔒", x + w / 2, y + 36); if (ok) stars(x + w / 2, y + 60, SAVE.stars[i] || 0, 14); }
+  btn(100, 560, 200, 52, "Zurück", "#6bff9a", () => { S.state = "title"; });
 }
 function drawOver() {
-  const l = L; cx.fillStyle = "rgba(4,6,20,.78)"; cx.fillRect(0, 0, 800, 400);
-  if (S.state === "win") { const k = Math.min(1, l.over / .4); neonText("GESCHAFFT!", 400, 96, 50 * (.7 + .3 * k), "#ffd23a"); for (let i = 0; i < 3; i++) { const a = Math.min(1, Math.max(0, (l.over - .3 - i * .25) / .25)); cx.save(); cx.translate(340 + i * 60, 160); cx.scale(.5 + a * .5, .5 + a * .5); cx.globalAlpha = a; cx.fillStyle = i < l.stars ? "#ffd23a" : "rgba(255,255,255,.2)"; cx.font = "54px Arial"; cx.textAlign = "center"; cx.fillText("★", 0, 0); cx.restore(); }
-    { const nu = PU.findIndex(q => q.lv === l.n + 1); cx.fillStyle = "#ffd23a"; cx.font = "bold 13px Arial"; cx.textAlign = "center"; cx.fillText("+" + l.gain + " Münzen" + (nu >= 0 ? "  ·  Neu im nächsten Level: " + PU[nu].name + "!" : ""), 400, 212); }
-    cx.fillStyle = "#cfd8e8"; cx.font = "14px Arial"; cx.textAlign = "center"; cx.fillText(l.stars === 3 ? "Perfekt! Kaum Warteplätze gebraucht." : l.stars === 2 ? "Gut! Mit weniger Warteplätzen gibt es 3 Sterne." : "Geschafft! Plane weiter voraus für mehr Sterne.", 400, 196);
-    btn(290, 222, 220, 52, l.n < NLEV ? "WEITER" : "Zum Titel", "#6bff9a", () => { if (l.n < NLEV) buildLevel(l.n + 1); else S.state = "title"; }); btn(290, 284, 106, 42, "Nochmal", "#ffe14d", () => buildLevel(l.n), 18); btn(404, 284, 106, 42, "Levels", "#b46bff", () => { S.state = "levels"; }, 18); }
-  else { neonText("ALLES VOLL!", 400, 100, 48, "#ff4da6"); cx.fillStyle = "#cfd8e8"; cx.font = "15px Arial"; cx.textAlign = "center"; cx.fillText("Kein Warteplatz mehr frei. Schicke Hühner, die zu den", 400, 140); cx.fillText("sichtbaren Würfeln passen, und halte Plätze frei.", 400, 162);
-    btn(290, 190, 220, 54, "NOCHMAL", "#6bff9a", () => buildLevel(l.n)); btn(290, 254, 220, 44, "Levels", "#b46bff", () => { S.state = "levels"; }, 18); }
+  const l = L; cx.fillStyle = "rgba(24,12,80,.8)"; cx.fillRect(0, 0, 400, 800);
+  if (S.state === "win") { const k = Math.min(1, l.over / .4); neonText("GESCHAFFT!", 200, 230, 46 * (.7 + .3 * k), "#ffd23a"); for (let i = 0; i < 3; i++) { const a = Math.min(1, Math.max(0, (l.over - .3 - i * .25) / .25)); cx.save(); cx.translate(140 + i * 60, 320); cx.scale(.5 + a * .5, .5 + a * .5); cx.globalAlpha = a; cx.fillStyle = i < l.stars ? "#ffd23a" : "rgba(255,255,255,.25)"; cx.font = "54px Arial"; cx.textAlign = "center"; cx.fillText("★", 0, 0); cx.restore(); }
+    { const nu = PU.findIndex(q => q.lv === l.n + 1); cx.fillStyle = "#ffd23a"; cx.font = "bold 14px Arial"; cx.textAlign = "center"; cx.fillText("+" + l.gain + " Münzen", 200, 366); if (nu >= 0) cx.fillText("Neu im nächsten Level: " + PU[nu].name + "!", 200, 388); }
+    cx.fillStyle = "#e0d9ff"; cx.font = "14px Arial"; cx.textAlign = "center"; cx.fillText(l.stars === 3 ? "Perfekt! Kaum Warteplätze gebraucht." : l.stars === 2 ? "Gut! Weniger Warteplätze = 3 Sterne." : "Geschafft! Plane weiter voraus.", 200, 414);
+    btn(60, 440, 280, 58, l.n < NLEV ? "WEITER" : "Zum Titel", "#6bff9a", () => { if (l.n < NLEV) buildLevel(l.n + 1); else S.state = "title"; }); btn(60, 510, 134, 46, "Nochmal", "#ffe14d", () => buildLevel(l.n), 18); btn(206, 510, 134, 46, "Levels", "#b46bff", () => { S.state = "levels"; }, 18); }
+  else { neonText("ALLES VOLL!", 200, 250, 44, "#ff4da6"); cx.fillStyle = "#e0d9ff"; cx.font = "15px Arial"; cx.textAlign = "center"; cx.fillText("Kein Warteplatz mehr frei.", 200, 300); cx.fillText("Schicke Hühner, die zu den sichtbaren", 200, 324); cx.fillText("Würfeln passen, und halte Plätze frei.", 200, 346);
+    btn(60, 390, 280, 58, "NOCHMAL", "#6bff9a", () => buildLevel(l.n)); btn(60, 462, 280, 48, "Levels", "#b46bff", () => { S.state = "levels"; }, 18); }
 }
 function render() {
   cx.setTransform(DPR, 0, 0, DPR, 0, 0); bgDraw(); hot = [];

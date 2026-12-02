@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap b) {
                 // Standard-Sprache je Spielgruppe: Hubert = Polnisch, Conrad = Deutsch, sonst Russisch
+                setRequestedOrientation(url.contains("huehnerflow") ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
                 stdSprache = url.contains("/hubert/") ? "pl" : url.contains("/conrad/") ? "de" : "ru";
             }
         });
