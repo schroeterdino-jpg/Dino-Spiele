@@ -9,3 +9,4 @@ Alle Spiele in einer App. Ohne Werbung, ohne Käufe. Internet nur, um nach Updat
 - `web/conrad/` – Conrad Ink (Ink, Shooter, Turbo, Flug, Buch, Kart)
 - `web/lagerrunner.html` – Lager-Läufer (Lode-Runner-Stil)
 - Hühner-Jagd: web/huhn.html
+- Neon Schwarm: web/neon.html

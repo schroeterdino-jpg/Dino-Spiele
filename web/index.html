@@ -8,7 +8,7 @@ html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 0,#244a
 h1{margin:0 0 4px;font-size:clamp(28px,7vh,52px);color:#6dff7a;text-shadow:0 0 18px rgba(80,255,110,.55);letter-spacing:2px}
 .sub{font-size:clamp(12px,3vh,16px);color:#cfd8e3;margin-bottom:clamp(6px,2vh,14px)}
 .row{display:flex;flex-wrap:wrap;gap:clamp(12px,3vw,26px);width:min(960px,96vw);justify-content:center}
-.tile{flex:0 0 min(calc(31% - 22px),calc((100vh - 240px)/.566));background:#14283a;border:3px solid #6dff7a;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.tile{flex:0 0 min(calc(24% - 22px),calc((100vh - 240px)/.566));background:#14283a;border:3px solid #6dff7a;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .tile:active{transform:scale(.97)}
 .tile img{display:block;width:100%;aspect-ratio:600/170;object-fit:cover}
 .tile div{padding:clamp(6px,1.6vh,12px);text-align:center;font-weight:bold;font-size:clamp(12px,3.2vh,19px);background:linear-gradient(#1d3a52,#14283a)}
@@ -27,13 +27,14 @@ h1{margin:0 0 4px;font-size:clamp(28px,7vh,52px);color:#6dff7a;text-shadow:0 0 1
 </style></head><body>
 <div class="wrap"><h1>DINO SPIELE</h1><div class="sub">Such dir ein Spiel aus</div>
 <div class="row">
+<div class="tile" data-go="neon.html"><img src="neon-kachel.png" alt=""><div>Neon Schwarm<small>Überlebe 10 Minuten</small></div></div>
 <div class="tile" data-go="lagerrunner.html" id="t-lode"><img src="lagerrunner-kachel.png" alt=""><div>Lager-Läufer<small>Paletten graben und sammeln</small></div></div>
 <div class="tile" data-go="huhn.html"><img src="huhn-kachel.png" alt=""><div>Hühner-Jagd<small>Schießbude im Lager</small></div></div>
 <div class="tile" data-go="kinder/index.html"><img src="kinder/rpg-town.png" alt=""><div>Isabels Spielewelt<small>Pixel Jump, Squishies, Kart, Café …</small></div></div>
 <div class="tile" data-go="sigitas/index.html"><img src="sigitas/lager-kachel.jpg" alt=""><div>Sigitas<small>Lager, Golf, Fässer · 18+</small></div></div>
 <div class="tile" data-go="hubert/index.html"><img src="hubert/hubert-kachel.png" alt=""><div>Hubert &amp; Co<small>Hubert, Puffi, Peru, Pacman</small></div></div>
 <div class="tile" data-go="conrad/index.html"><img src="conrad/ink-kachel.png" alt=""><div>Conrad Ink<small>Ink, Shooter, Turbo, Flug</small></div></div>
-</div><button class="eb" id="edb">Aufräumen</button><button class="eb" id="edb2" style="display:none">Alle zurück</button><button class="eb" id="edb3">Überall zurück</button><div class="nf" id="ver">Alle Spiele in einer App</div></div>
+</div><div><button class="eb" id="edb">Aufräumen</button><button class="eb" id="edb2" style="display:none">Alle zurück</button><button class="eb" id="edb3">Überall zurück</button></div><div class="nf" id="ver">Alle Spiele in einer App</div></div>
 <button id="quit">✕ Beenden</button>
 <div id="ask"><div class="box">Dino Spiele beenden?<div class="brow"><button id="no">Nein</button><button id="yes">Ja</button></div></div></div>
 <div id="upd"><div class="box"><div id="u-txt"></div><div id="u-bar"><div id="u-fill"></div></div>
