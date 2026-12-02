@@ -4,7 +4,7 @@ Alle Spiele in einer App. Ohne Werbung, ohne Käufe. Internet nur, um nach Updat
 
 - `web/index.html` – Hauptmenü mit allen Spielgruppen und Beenden-Knopf
 - `web/kinder/` – Isabels Spielewelt (Pixel Jump, Squishies, Dumplings, Mensch ärgere dich nicht, Kart, Café, Tierpension, Tier-Stadt, Rollenspiel, Handyhüllen)
-- `web/sigitas/` – Sigitas (Lager, Ozan-Spiele, Golf, Fässer, Turm; 18+)
+- `web/sigitas/` – Sigitas (Lager, Golf, Fässer, Turm; 18+)
 - `web/hubert/` – Hubert & Co (Hubert Jump, Puffi, Peru, Pacman, Bijatyka, Kart)
 - `web/conrad/` – Conrad Ink (Ink, Shooter, Turbo, Flug, Buch, Kart)
 - `web/lagerrunner.html` – Lager-Läufer (Lode-Runner-Stil)
