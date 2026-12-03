@@ -150,8 +150,8 @@ function buildLevel(n) {
   { const out = []; const used = new Set(); for (let i = 0; i < chicks.length; i++) { if (used.has(i)) continue; const roll = r(); const want = roll < cfg.quint ? 5 : roll < cfg.quint + cfg.quad ? 4 : roll < cfg.quint + cfg.quad + cfg.tri ? 3 : roll < cfg.quint + cfg.quad + cfg.tri + cfg.dbl ? 2 : 1; const g = chicks[i]; used.add(i);
       if (want > 1) { const cols = new Set([g.col]); for (let j = i + 1; j < chicks.length && j < i + 10 && g.parts.length < want; j++) { if (used.has(j) || cols.has(chicks[j].col)) continue; used.add(j); cols.add(chicks[j].col); g.parts.push(chicks[j].parts[0]); } g.n = g.parts.length; g.ammo = g.parts.reduce((a, q) => a + q.ammo, 0); g.max = g.ammo; }
       out.push(g); } chicks = out; }
-  const nl = n <= 2 ? 3 : n <= 8 ? 4 : 5, lanes = Array.from({ length: nl }, () => []); chicks.forEach((c, i) => lanes[i % nl].push(c));
-  for (let k = 0; k < cfg.frozen; k++) { const q = lanes[Math.floor(r() * nl)]; if (q.length >= 3) { const c = q[1 + Math.floor(r() * 2)]; if (!c.ice) c.ice = 2 + Math.floor(n / 10); } }
+  const nl = n <= 2 ? 3 : n <= 8 ? 4 : 5, lanes = dealLanes(chicks, nl);
+  for (let k = 0; k < cfg.frozen; k++) { const q = lanes[Math.floor(r() * nl)]; if (q.length >= 3) { const c = q[1 + Math.floor(r() * 2)]; if (c && !c.hole && !c.ice) c.ice = 2 + Math.floor(n / 10); } }
   const cs = Math.min(296 / nx, 296 / ny), bw = cs * nx, bh = cs * ny, m = 22, cxB = 200;
   L = { n, name, grid, nx, ny, cs, bw, bh, bx: cxB - bw / 2, by: 258 - bh / 2, m, total, left: total, lanes, slots: Array(SLOTS).fill(null), belt: [], balls: [], time: 0, maxSlots: 0, hint: n === 1, over: 0, speed: 1, fast: false, tot: chicks.length, blocks, curtains, trigs, blkLeft: blocks.length, trigLeft: trigs.length, flashes: [] };
   L.x0 = L.bx - m; L.x1 = L.bx + bw + m; L.y0 = L.by - m; L.y1 = L.by + bh + m; L.a = L.y1 - L.y0; L.b = L.x1 - L.x0; L.len = 2 * L.a + 2 * L.b;
@@ -166,6 +166,20 @@ function pp(s) { // Punkt auf dem Band (gegen den Uhrzeigersinn: unten nach rech
 }
 // Positionen im rechten Bereich
 const PANEL_X = 20, PANEL_W = 360;
+const HOLE = () => ({ hole: 1, parts: [], n: 0, ammo: 0, ice: 0, key: 0 });
+function dealLanes(chicks, nl) { // Mehrfarben-Hühner liegen quer über n Reihen nebeneinander
+  const lanes = Array.from({ length: nl }, () => []); let rot = 0;
+  for (const c of chicks) { const n = Math.min(nl, c.parts.length);
+    if (n <= 1) { let bi = 0, bl = 1e9; for (let k = 0; k < nl; k++) { const i = (k + rot) % nl; if (lanes[i].length < bl) { bl = lanes[i].length; bi = i; } } rot = (bi + 1) % nl; c.span = [bi]; lanes[bi].push(c); }
+    else { let bi = 0, bm = 1e9; for (let i = 0; i + n <= nl; i++) { let m = 0, pad = 0; for (let k = 0; k < n; k++) m = Math.max(m, lanes[i + k].length); for (let k = 0; k < n; k++) pad += m - lanes[i + k].length; const sc = m * 10 + pad; if (sc < bm) { bm = sc; bi = i; } }
+      let m = 0; for (let k = 0; k < n; k++) m = Math.max(m, lanes[bi + k].length); c.span = []; for (let k = 0; k < n; k++) { const q = lanes[bi + k]; while (q.length < m) q.push(HOLE()); q.push(c); c.span.push(bi + k); } } }
+  return lanes;
+}
+function laneTrim() { for (const q of L.lanes) while (q.length && q[0].hole) q.shift(); }
+function laneRemove(ch) { for (const q of L.lanes) { const k = q.indexOf(ch); if (k >= 0) q.splice(k, 1); } laneTrim(); }
+function laneAll() { const set = new Set(); for (const q of L.lanes) for (const c of q) if (!c.hole) set.add(c); return [...set]; }
+function laneOK(i) { const q = L.lanes[i]; if (!q.length) return false; const ch = q[0]; return !ch.hole && ch.span.every(k => L.lanes[k][0] === ch); }
+function laneRow(ch, i) { return L.lanes[i].indexOf(ch); }
 function laneX(i) { const w = Math.min(76, PANEL_W / L.lanes.length), tw = w * L.lanes.length; return PANEL_X + (PANEL_W - tw) / 2 + (i + .5) * w; }
 const LANE_Y = 474, LANE_DY = 47;
 function slotW() { return Math.min(56, (PANEL_W - (L.slots.length - 1) * 6) / L.slots.length); }
@@ -174,12 +188,12 @@ function slotPos(i) { const w = slotW(), g = 6, n = L.slots.length, tw = n * w +
 function beltCount() { return L.belt.reduce((a, c) => a + c.n, 0); }
 function findSpan(n) { const sl = L.slots; for (let i = 0; i + n <= sl.length; i++) { let ok = true; for (let k = 0; k < n; k++) if (sl[i + k]) { ok = false; break; } if (ok) return i; } return -1; }
 function spanX(ch) { let a = 0; for (let k = 0; k < ch.n; k++) a += slotPos(ch.slot + k).x; return a / ch.n; }
-function thaw() { for (const q of L.lanes) for (const c of q) if (c.ice > 0) c.ice--; }
+function thaw() { for (const c of laneAll()) if (c.ice > 0) c.ice--; }
 function sendToBelt(ch, fromX, fromY) {
   if (beltCount() + ch.n > CAP) { SFX.no(); toast = { t: 0, txt: "Das Band ist voll!" }; shakeT = .3; return false; }
   ch.st = "fly"; ch.s = 0; ch.fx = fromX; ch.fy = fromY; ch.t = 0; ch.dur = .38; ch.dest = "belt"; ch.lastN = null; ch.lastSide = -9; L.belt.push(ch); L.hint = false; SFX.tap(); return true;
 }
-function tapLane(i) { const q = L.lanes[i]; if (!q.length) return; const ch = q[0]; if (ch.ice > 0) return tip("Eingefroren! Noch " + ch.ice + " Hühner fertig machen"); const x = laneX(i), y = LANE_Y; if (sendToBelt(ch, x, y)) q.shift(); }
+function tapLane(i) { const q = L.lanes[i]; if (!q.length) return; const ch = q[0]; if (ch.hole) return; if (ch.ice > 0) return tip("Eingefroren! Noch " + ch.ice + " Hühner fertig machen"); if (!laneOK(i)) return tip("Erst die Reihe daneben freimachen"); const x = laneX(ch.span[0]) + (laneX(ch.span[ch.span.length - 1]) - laneX(ch.span[0])) / 2, y = LANE_Y; if (sendToBelt(ch, x, y)) laneRemove(ch); }
 function tapSlot(i) { const ch = L.slots[i]; if (!ch || ch.st !== "slot") return; const p = slotPos(ch.slot); if (sendToBelt(ch, spanX(ch), p.y)) { for (let k = 0; k < L.slots.length; k++) if (L.slots[k] === ch) L.slots[k] = null; } }
 function takeCube(c) { for (const q of L.curtains) if (!q.open && c.c === q.col) { q.need--; if (q.need <= 0) openCurtain(q); } }
 function openCurtain(q) { q.open = true; q.openAt = S.t; SFX.win(); for (let i = 0; i < 16; i++) FX.push({ x: L.bx + (q.x + rnd(0, q.w)) * L.cs, y: L.by + (q.y + rnd(0, q.h)) * L.cs, vx: rnd(-80, 80), vy: rnd(-100, 0), g: 260, r: R() * 6, vr: rnd(-8, 8), life: .8, t: 0, c: q.type === "chain" ? "#aab" : "#a66bff", sq: rnd(3, 6) }); }
@@ -263,15 +277,15 @@ function usePU(k) {
   if ((SAVE.coins || 0) < q.cost) return tip("Zu wenig Münzen");
   if (k === 0) { l.slots.push(null); l.trayUsed = true; pay(q.cost); SFX.tap(); }
   else if (k === 1 || k === 3) { l.pick = k; SFX.tap(); }
-  else { const all = []; l.lanes.forEach(a => all.push(...a)); if (all.length < 2) return tip("Nichts zu mischen"); all.forEach(c => c.k2 = c.key + (Math.random() - .5) * 4); all.sort((a, b) => a.k2 - b.k2); l.lanes.forEach(a => a.length = 0); all.forEach((c, i) => l.lanes[i % l.lanes.length].push(c)); pay(q.cost); SFX.tap(); }
+  else { const all = laneAll(); if (all.length < 2) return tip("Nichts zu mischen"); all.forEach(c => c.k2 = c.key + (Math.random() - .5) * 4); all.sort((a, b) => a.k2 - b.k2); l.lanes = dealLanes(all, l.lanes.length); pay(q.cost); SFX.tap(); }
 }
-function handPick(i, j) { const l = L, ch = l.lanes[i][j]; if (!ch) return; if (ch.ice > 0) return tip("Eingefroren!"); if (sendToBelt(ch, laneX(i), LANE_Y - j * LANE_DY)) { l.lanes[i].splice(j, 1); pay(PU[1].cost); l.pick = null; } }
+function handPick(i, j) { const l = L, ch = l.lanes[i][j]; if (!ch || ch.hole) return; if (ch.ice > 0) return tip("Eingefroren!"); if (sendToBelt(ch, (laneX(ch.span[0]) + laneX(ch.span[ch.span.length - 1])) / 2, LANE_Y + j * LANE_DY)) { laneRemove(ch); pay(PU[1].cost); l.pick = null; } }
 function cubeExposed(x, y) { const l = L; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { let xx = x + dx, yy = y + dy, free = true; while (xx >= 0 && xx < l.nx && yy >= 0 && yy < l.ny) { const o = l.grid[yy][xx]; if (o && !o.taken) { free = false; break; } xx += dx; yy += dy; } if (free) return true; } return false; }
 function reduceAmmo(col, need0) {
   const l = L; let need = need0;
   const take = ch => { for (const pt of ch.parts) if (pt.col === col && pt.ammo > 0 && need > 0) { const t = Math.min(pt.ammo, need); pt.ammo -= t; ch.ammo -= t; need -= t; } ch.parts = ch.parts.filter(q => q.ammo > 0); ch.n = Math.max(1, ch.parts.length); if (ch.parts.length) ch.col = ch.parts[0].col; return ch.ammo <= 0; };
   const maxLen = Math.max(0, ...l.lanes.map(a => a.length));
-  for (let j = maxLen - 1; j >= 0 && need > 0; j--) for (let i = 0; i < l.lanes.length && need > 0; i++) { const ch = l.lanes[i][j]; if (ch && ch.parts.some(q => q.col === col) && take(ch)) { l.lanes[i].splice(j, 1); thaw(); } }
+  for (let j = maxLen - 1; j >= 0 && need > 0; j--) for (let i = 0; i < l.lanes.length && need > 0; i++) { const ch = l.lanes[i][j]; if (ch && !ch.hole && ch.parts.some(q => q.col === col) && take(ch)) { laneRemove(ch); thaw(); } }
   for (const ch of new Set(l.slots)) { if (!ch || need <= 0) continue; if (ch.parts.some(q => q.col === col) && take(ch)) { for (let i = 0; i < l.slots.length; i++) if (l.slots[i] === ch) l.slots[i] = null; thaw(); } }
   for (const ch of l.belt) { if (need <= 0) break; if (ch.parts.some(q => q.col === col) && (ch.st === "belt" || ch.st === "wait" || ch.st === "fly") && take(ch)) { const q = pp(Math.max(0, ch.s || 0)); ch.st = "out"; ch.t = 0; ch.ox = q.x; ch.oy = q.y; thaw(); } }
 }
@@ -385,9 +399,11 @@ function chick(x, y, sz, col, ammo, o = {}) {
   // Zahl auf dem Körper
   const txt = o.mystery ? "?" : ammo; if (txt !== undefined && !o.noBadge) { cx.save(); cx.translate(x - dir * sz * .06, y + sz * .12); cx.font = "900 " + Math.round(sz * .42) + "px Arial"; cx.textAlign = "center"; cx.lineJoin = "round"; cx.lineWidth = Math.max(3, sz * .1); cx.strokeStyle = "#241c5c"; cx.strokeText(txt, 0, 0); cx.fillStyle = "#fff"; cx.fillText(txt, 0, 0); cx.restore(); }
 }
+function chainBar(xa, xb, y, sz, ca, cb, alpha) { cx.save(); if (alpha !== undefined) cx.globalAlpha = alpha; const g = cx.createLinearGradient(xa, 0, xb, 0); g.addColorStop(0, PAL[ca] || "#888"); g.addColorStop(1, PAL[cb] || "#888"); const h = Math.max(4, sz * .2); cx.fillStyle = g; cx.strokeStyle = "#2a2260"; cx.lineWidth = 2; rr(xa, y - h / 2, xb - xa, h, h / 2); cx.fill(); cx.stroke(); cx.fillStyle = "rgba(255,255,255,.4)"; rr(xa + 2, y - h / 2 + 1, xb - xa - 4, h * .35, h * .2); cx.fill(); cx.restore(); }
 function chickM(x, y, sz, ch, o = {}) {
   const n = ch.parts.length; if (n <= 1) { chick(x, y, sz, ch.parts[0] ? ch.parts[0].col : ch.col, ch.parts[0] ? ch.parts[0].ammo : ch.ammo, o); return; }
   const s2 = sz * [1, .72, .6, .5, .43][Math.min(4, n - 1)], step = s2 * (n >= 4 ? .72 : .78);
+  for (let i = 0; i < n - 1; i++) chainBar(x + (i - (n - 1) / 2) * step, x + (i + 1 - (n - 1) / 2) * step, y + (o.rowdy || 0) + s2 * .1, s2, ch.parts[i].col, ch.parts[i + 1].col, o.alpha);
   for (let i = 0; i < n; i++) chick(x + (i - (n - 1) / 2) * step, y + (o.rowdy || 0), s2, ch.parts[i].col, ch.parts[i].ammo, Object.assign({}, o, { ph: (o.ph || 0) + i }));
 }
 function drawFrozen(x, y, ch, w) { cx.fillStyle = "rgba(170,225,255,.6)"; cx.strokeStyle = "rgba(255,255,255,.95)"; cx.lineWidth = 2; rr(x - w / 2 + 2, y - 26, w - 4, 52, 12); cx.fill(); cx.stroke(); cx.fillStyle = "#1c5d8f"; cx.beginPath(); cx.arc(x + w / 2 - 12, y - 18, 11, 0, TAU); cx.fill(); cx.fillStyle = "#fff"; cx.font = "900 13px Arial"; cx.textAlign = "center"; cx.fillText(ch.ice, x + w / 2 - 12, y - 13.5); }
@@ -450,10 +466,18 @@ function drawPlay() {
   for (let i = 0; i < l.lanes.length; i++) { const q = l.lanes[i], x = laneX(i), w = Math.min(76, PANEL_W / l.lanes.length);
     { const lg = cx.createLinearGradient(0, 446, 0, 652); lg.addColorStop(0, "rgba(255,255,255,.2)"); lg.addColorStop(.12, "rgba(40,20,130,.45)"); lg.addColorStop(1, "rgba(25,10,100,.5)"); cx.fillStyle = lg; rr(x - w / 2 + 3, 446, w - 6, 206, 14); cx.fill(); cx.strokeStyle = "rgba(255,255,255,.22)"; cx.lineWidth = 1.5; cx.stroke(); }
     if (q.length && !(q[0].ice > 0)) { cx.save(); cx.globalCompositeOperation = "lighter"; const gl = cx.createRadialGradient(x, LANE_Y + 6, 4, x, LANE_Y + 6, 40); const pa = .22 + .12 * Math.sin(S.t * 4 + i); gl.addColorStop(0, "rgba(255,230,120," + pa + ")"); gl.addColorStop(1, "rgba(255,230,120,0)"); cx.fillStyle = gl; cx.fillRect(x - 42, LANE_Y - 36, 84, 84); cx.restore(); }
-    const vis = Math.min(q.length, 4); for (let j = vis - 1; j >= 0; j--) { const y = LANE_Y + j * LANE_DY, sz = j === 0 ? 46 : 40; chickM(x, y, sz, q[j], { alpha: 1, ph: q[j].ph + S.t * 3, bob: j === 0 }); if (q[j].ice > 0) drawFrozen(x, y, q[j], w); }
+  }
+  for (let i = 0; i < l.lanes.length; i++) { const q = l.lanes[i], x = laneX(i), w = Math.min(76, PANEL_W / l.lanes.length);
+    const vis = Math.min(q.length, 4);
+    for (let j = vis - 1; j >= 0; j--) { const c = q[j]; if (c.hole) continue; if (c.span[0] !== i) continue; const sp = c.span, y = LANE_Y + j * LANE_DY; const aligned = sp.every(k => l.lanes[k].indexOf(c) === j);
+      if (sp.length > 1 && aligned) { const xa = laneX(sp[0]) - w / 2 + 4, xb = laneX(sp[sp.length - 1]) + w / 2 - 4; cx.fillStyle = "rgba(255,255,255,.14)"; cx.strokeStyle = "rgba(255,255,255,.55)"; cx.lineWidth = 2; rr(xa, y - 24, xb - xa, LANE_DY - 2, 14); cx.fill(); cx.stroke(); }
+      for (let k = 0; k < c.parts.length - 1 && k < sp.length - 1; k++) { const ja = l.lanes[sp[k]].indexOf(c), jb = l.lanes[sp[k + 1]].indexOf(c); if (ja === jb && ja <= 3) chainBar(laneX(sp[k]), laneX(sp[k + 1]), LANE_Y + ja * LANE_DY + 5, 44, c.parts[k].col, c.parts[k + 1].col); }
+      for (let k = 0; k < c.parts.length && k < sp.length; k++) { const jj = l.lanes[sp[k]].indexOf(c); if (jj > 3) continue; const yy = LANE_Y + jj * LANE_DY; chick(laneX(sp[k]), yy, jj === 0 ? 46 : 40, c.parts[k].col, c.parts[k].ammo, { alpha: 1, ph: c.ph + S.t * 3 + k, bob: jj === 0 }); }
+      if (c.ice > 0) drawFrozen(laneX(sp[0]) + (laneX(sp[sp.length - 1]) - laneX(sp[0])) / 2, y, c, w * sp.length); }
+    for (let j = 0; j < vis; j++) { const c = q[j]; if (c.hole || c.span[0] === i) continue; /* andere Hälften werden von der linken Reihe gezeichnet */ }
     if (q.length > 4) { cx.fillStyle = "#fff"; cx.font = "bold 12px Arial"; cx.textAlign = "center"; cx.fillText("+" + (q.length - 4), x, 646); }
     if (q.length && l.pick !== 1) hot.push({ x: x - w / 2, y: 446, w, h: 206, fn: () => tapLane(i) });
-    if (l.pick === 1) for (let j = 0; j < vis; j++) hot.push({ x: x - w / 2, y: LANE_Y + j * LANE_DY - 24, w, h: 47, fn: () => handPick(i, j) }); }
+    if (l.pick === 1) for (let j = 0; j < vis; j++) hot.push({ x: x - w / 2, y: LANE_Y + j * LANE_DY - 24, w, h: LANE_DY, fn: () => handPick(i, j) }); }
   // Warteplätze
   cx.fillStyle = "rgba(255,255,255,.7)"; cx.font = "bold 12px Arial"; cx.textAlign = "center"; cx.fillText("Warteplätze", 200, 668);
   for (let i = 0; i < l.slots.length; i++) { const p = slotPos(i), sw = slotW(); cx.fillStyle = "rgba(30,15,110,.35)"; cx.strokeStyle = l.slots[i] ? "#ffd23a" : "rgba(255,255,255,.35)"; cx.lineWidth = 2; rr(p.x - sw / 2, p.y - 27, sw, 54, 12); cx.fill(); cx.stroke(); if (l.slots[i]) hot.push({ x: p.x - sw / 2, y: p.y - 27, w: sw, h: 54, fn: () => tapSlot(i) }); }
@@ -519,6 +543,6 @@ window.pjBack = function () { if (S.state === "play" && L && L.pick) { L.pick = 
 let last = performance.now();
 function frame(t) { const dt = Math.min(.05, (t - last) / 1000); last = t; update(dt); render(); requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
-window.__hf = { canHit, openChest, bombPick, reduceAmmo, PU, usePU, handPick, superPick, S, get L() { return L; }, buildLevel, tapLane, tapSlot, update, render, SAVE, NLEV, PAL };
+window.__hf = { laneOK, laneAll, canHit, openChest, bombPick, reduceAmmo, PU, usePU, handPick, superPick, S, get L() { return L; }, buildLevel, tapLane, tapSlot, update, render, SAVE, NLEV, PAL };
 </script>
 </body></html>
