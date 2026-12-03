@@ -537,10 +537,10 @@ function populate(Lg) {
     let len = 1;
     switch (type) {
       case "coins": { const ln = pick([-1, 0, 1]); if (R() < .5) coinLine(Lg, s, ln, ri(7, 11)); else for (let i = 0; i < 9; i++) addCoin(Lg, s + i * 1.7, Math.round(Math.sin(i * .7)) * LW, .8); len = 15; break; }
-      case "hurdle": { const n = R() < .45 ? 1 : R() < .7 ? 2 : 3, ls = maskLanes(n); addHurdle(Lg, s, ls); const fr = ls[0]; coinArc(Lg, s, fr, 5, 5.2, .8); len = 1; break; }
+      case "hurdle": { const n = R() < .45 ? 1 : R() < .7 ? 2 : 3, ls = maskLanes(n); addHurdle(Lg, s, ls); const fr = ls[0]; coinArc(Lg, s, fr, 7, v * .7, 1.1); len = 1; break; }
       case "wall": { const n = (late && R() < .45) ? 2 : 1, ls = maskLanes(n), free = [-1, 0, 1].filter(l => !ls.includes(l)); addWall(Lg, s, ls); coinLine(Lg, s - 9, pick(free), 5, .8); len = 1; break; }
       case "duck": { addDuck(Lg, s); const ln = pick([-1, 0, 1]); for (let i = 0; i < 5; i++) addCoin(Lg, s - 3 + i * 1.5, ln * LW, .55); len = 1; break; }
-      case "pit": { const pl = 3.8 + 2.4 * dif, full = !early && R() < .55, ls = full ? [-1, 0, 1] : maskLanes(R() < .5 ? 1 : 2); addPit(Lg, s, s + pl, ls); for (const l of ls.slice(0, 1)) coinArc(Lg, s + pl / 2, l, 6, pl + 2, 1.0); len = pl; break; }
+      case "pit": { const pl = 3.8 + 2.4 * dif, full = !early && R() < .55, ls = full ? [-1, 0, 1] : maskLanes(R() < .5 ? 1 : 2); addPit(Lg, s, s + pl, ls); for (const l of ls.slice(0, 1)) coinArc(Lg, s + pl / 2, l, 7, Math.max(pl + 2, v * .7), 1.1); len = pl; break; }
       case "combo": { const k = R(); if (k < .5) { addHurdle(Lg, s, [-1, 0, 1]); addDuck(Lg, s + v * .95 + 3); coinLine(Lg, s + 3, 0, 5, .6); len = v * .95 + 3; } else { const pl = 3.8 + 2 * dif; addPit(Lg, s, s + pl, [-1, 0, 1]); addHurdle(Lg, s + pl + v * .85 + 2, maskLanes(2)); len = pl + v * .85 + 2; } break; }
       case "slalom": { const seq = R() < .5 ? [[-1, 0], [0, 1], [-1, 0]] : [[0, 1], [-1, 0], [0, 1]]; let ss = s; for (const ls of seq) { addWall(Lg, ss, ls); coinLine(Lg, ss - 5, [-1, 0, 1].find(l => !ls.includes(l)), 3, .8); ss += v * 1.0 + 4; } len = ss - s - v; break; }
     }
@@ -639,7 +639,7 @@ function stepPlay(dt0) {
   for (const c of L2.coins) {
     if (c.got) continue; const ds = c.s - P.s, dx = c.x - P.x;
     if (P.magnet > 0 && Math.abs(ds) < 9 && Math.abs(dx) < 7) { c.s -= ds * Math.min(1, 9 * dt); c.x -= dx * Math.min(1, 9 * dt); c.y = damp(c.y, P.y + .9, 9, dt); c.m.position.set(c.x, c.y, -c.s); }
-    if (Math.abs(c.s - P.s) < .75 && Math.abs(c.x - P.x) < .85 && Math.abs(c.y - (P.y + .85)) < 1.15) { c.got = true; c.m.visible = false; P.coins++; misAdd("coins", 1); SFX.coin(); P.tick = 0; }
+    if (Math.abs(c.s - P.s) < .95 && Math.abs(c.x - P.x) < .85 && Math.abs(c.y - (P.y + .85)) < 1.5) { c.got = true; c.m.visible = false; P.coins++; misAdd("coins", 1); SFX.coin(); P.tick = 0; }
   }
   for (const it of L2.items) {
     if (it.got) continue; if (Math.abs(it.s - P.s) < .9 && Math.abs(it.x - P.x) < 1.0 && P.y < 1.6) {
