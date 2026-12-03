@@ -27,6 +27,7 @@ canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block}
 #toast{position:fixed;left:50%;top:26%;transform:translateX(-50%);padding:8px 18px;border-radius:18px;background:rgba(20,10,80,.88);border:2px solid #ffe14d;font-size:17px;display:none;pointer-events:none;white-space:nowrap}
 #hint{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);font-size:14px;display:none;pointer-events:none;text-align:center;white-space:nowrap}
 .ctl{position:fixed;top:6px;z-index:6;height:30px;border-radius:15px;border:1.5px solid rgba(255,255,255,.6);background:rgba(0,0,0,.45);color:#fff;font:bold 13px Arial}
+#pauseB{right:calc(120px + env(safe-area-inset-right));width:34px;display:none}
 #home{right:calc(8px + env(safe-area-inset-right));padding:0 10px}
 #snd{right:calc(78px + env(safe-area-inset-right));width:34px}
 .screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:flex-end;pointer-events:none;padding-bottom:14px}
@@ -64,7 +65,7 @@ canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block}
 <div class="bar" id="ballbar"><b id="ballfill"></b><span class="bl">kula</span></div><div id="pw"></div></div>
 <div id="arrow" class="stroke"></div>
 <div id="bubble"></div><div id="toast" class="stroke"></div><div id="hint" class="stroke"></div>
-<button class="ctl" id="snd">🔊</button><button class="ctl" id="home">⌂ Menü</button>
+<button class="ctl" id="pauseB">II</button><button class="ctl" id="snd">🔊</button><button class="ctl" id="home">⌂ Menü</button>
 
 <div class="screen" id="title">
   <div class="logo stroke"><div class="a">ADRIAN</div><div class="b">UCIECZKA</div><small>Uciekaj przed wielką kulą, kurwa!</small></div>
@@ -81,6 +82,11 @@ canvas{position:fixed;left:0;top:0;width:100%;height:100%;display:block}
   <div class="stroke" style="font-size:28px;color:#7ad8ff;margin-bottom:6px">Zadania na dziś</div>
   <div id="misList"></div>
   <div class="row"><button class="btn go" style="font-size:18px;padding:8px 36px" id="bMisBack">Wróć</button></div>
+</div>
+<div class="screen" id="pauseS" style="justify-content:center;padding-bottom:0;background:rgba(10,5,40,.55)">
+  <div class="panel"><h2 class="stroke" style="margin:0 0 6px;font-size:34px">PAUZA</h2>
+  <div class="row"><button class="btn go" id="bResume" style="font-size:24px;padding:10px 36px">DALEJ!</button></div>
+  <div class="row"><button class="btn b" id="bQuit">Menu</button></div></div>
 </div>
 <div class="screen" id="over">
   <div class="panel"><h2 class="stroke" id="oTitle">Zgniotła cię!</h2><div class="big stroke" id="oDist">0 m</div>
@@ -113,7 +119,7 @@ let MUTE = false; try { MUTE = localStorage.getItem("ad3_mute") === "1"; } catch
 $("snd").textContent = MUTE ? "🔇" : "🔊";
 $("snd").onclick = e => { MUTE = !MUTE; $("snd").textContent = MUTE ? "🔇" : "🔊"; try { localStorage.setItem("ad3_mute", MUTE ? "1" : "0"); } catch (x) { } e.stopPropagation(); };
 $("home").onclick = () => { location.href = "index.html"; };
-for (const id of ["home", "snd"]) $(id).addEventListener("pointerdown", e => e.stopPropagation());
+for (const id of ["home", "snd", "pauseB"]) $(id).addEventListener("pointerdown", e => e.stopPropagation());
 
 // ---------- Ton
 let ac = null, rumble = null;
@@ -121,6 +127,32 @@ function audio() { if (!ac) { try { ac = new (window.AudioContext || window.webk
 function setRumble(v) { if (rumble) rumble.g.gain.value = MUTE ? 0 : v * .22; }
 function tone(f, d, type = "square", vol = .07, slide = 0) { if (MUTE || !ac) return; try { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), ac.currentTime + d); g.gain.value = vol; g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d); o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) { } }
 const SFX = { jump() { tone(280, .13, "square", .05, 320); }, slide() { tone(500, .2, "sawtooth", .04, -380); }, swoosh() { tone(700, .07, "triangle", .03, -300); }, coin() { tone(900, .06, "triangle", .06); setTimeout(() => tone(1350, .08, "triangle", .05), 50); }, hurt() { tone(190, .3, "sawtooth", .12, -130); tone(90, .3, "square", .1, -40); }, power() { [440, 554, 659, 880].forEach((f, i) => setTimeout(() => tone(f, .12, "triangle", .08), i * 70)); }, die() { tone(240, .7, "sawtooth", .14, -200); }, win() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, .16, "triangle", .07), i * 90)); }, step() { tone(75, .05, "sine", .05); }, smash() { tone(150, .14, "sawtooth", .1, -100); }, land() { tone(60, .09, "sine", .08); } };
+
+// ---------- Hintergrundmusik (selbst erzeugt, kein Download)
+const MUS = { on: false, step: 0, next: 0, timer: null, intens: 1, master: null, noise: null };
+const BPM = 134, ROOT = [55, 43.65, 65.41, 49], CH = [[220, 261.63, 329.63], [174.61, 220, 261.63], [261.63, 329.63, 392], [196, 246.94, 293.66]];
+function musNoise() { if (!MUS.noise) { const b = ac.createBuffer(1, ac.sampleRate * .3, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; MUS.noise = b; } return MUS.noise; }
+function mOsc(t, f, dur, type, vol, f2, lp) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); let n = o; if (lp) { const fl = ac.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = lp; o.connect(fl); n = fl; } n.connect(g); g.connect(MUS.master); o.start(t); o.stop(t + dur + .02); }
+function mNoise(t, dur, vol, hp) { const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); s.buffer = musNoise(); f.type = "highpass"; f.frequency.value = hp; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(f); f.connect(g); g.connect(MUS.master); s.start(t); s.stop(t + dur + .02); }
+function musStep(i, t) {
+  const bar = (i >> 4) & 3, st = i & 15, root = ROOT[bar], ch = CH[bar], I = MUS.intens;
+  if (st % 4 === 0) mOsc(t, 150, .13, "sine", .55, 42);
+  if (I >= 1 && (st === 4 || st === 12)) mNoise(t, .13, .2, 1500);
+  if (st % 2 === 0) mOsc(t, (st % 4 === 2 ? root * 2 : root), .17, "sawtooth", .13, 0, 520);
+  if (st % 2 === 1 || I >= 2) mNoise(t, .035, st % 4 === 2 ? .07 : .045, 7500);
+  if (I >= 2) { const idx = [0, 1, 2, 1, 2, 1, 0, 2][st & 7]; mOsc(t, ch[idx] * (st >= 8 ? 2 : 1), .11, "square", .03, 0, 3200); }
+  if (I >= 3 && st % 4 === 0) mOsc(t, ch[0] * 2, .3, "triangle", .05);
+}
+function musTick() { if (!MUS.on || !ac) return; MUS.master.gain.value = MUTE ? 0 : .5; const dt = 60 / BPM / 4; while (MUS.next < ac.currentTime + .3) { musStep(MUS.step++, MUS.next); MUS.next += dt; } }
+function musicStart() { if (!ac || MUS.on) return; if (!MUS.master) { MUS.master = ac.createGain(); MUS.master.gain.value = .5; MUS.master.connect(ac.destination); } MUS.on = true; MUS.step = 0; MUS.next = ac.currentTime + .1; MUS.timer = setInterval(musTick, 60); }
+function musicStop() { MUS.on = false; clearInterval(MUS.timer); }
+// ---------- Stimme (Android-Sprachausgabe, sonst Browser-Stimme)
+let lastSpeak = 0;
+function speak(txt, pri) {
+  if (MUTE) return; const now = performance.now(); if (pri < 4 && now - lastSpeak < 1100) return; lastSpeak = now; const t = txt.replace(/\.{2,}/g, ",").replace(/!+/g, "!").replace(/\?!/g, "?");
+  try { if (window.PJ && PJ.sprechenL && PJ.sprechenL(t, .8, "pl")) return; } catch (e) { }
+  try { if (window.speechSynthesis) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "pl-PL"; u.pitch = .8; u.rate = 1.05; speechSynthesis.speak(u); } } catch (e) { }
+}
 
 // ---------- Polnische Sprüche (Kraftausdrücke gegen Situationen & Gegenstände)
 const L = {
@@ -174,7 +206,7 @@ const cam = new THREE.PerspectiveCamera(62, 2, .1, 700), cam2 = new THREE.Perspe
 let W = innerWidth, H = innerHeight, MIR = { x: 0, y: 0, w: 200, h: 100 };
 function resize() {
   W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix();
-  const mw = Math.round(Math.min(250, W * .3)), mh = Math.round(mw * .52), mx = Math.round(W / 2 - mw / 2), my = 8;
+  const mw = Math.round(Math.min(300, W * .36)), mh = Math.round(mw * .5), mx = Math.round(W / 2 - mw / 2), my = 8;
   MIR = { x: mx, y: my, w: mw, h: mh }; cam2.aspect = mw / mh; cam2.updateProjectionMatrix();
   const m = $("mirror"); m.style.left = (mx - 3) + "px"; m.style.top = (my - 3) + "px"; m.style.width = (mw + 6) + "px"; m.style.height = (mh + 6) + "px";
 }
@@ -191,13 +223,13 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.Mes
 const hemi = new THREE.HemisphereLight(0xdff0ff, 0x4a5a3a, 1.0); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2d0, 2.4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
 Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 90 }); sun.shadow.bias = -.0005; sun.shadow.normalBias = .04; scene.add(sun); scene.add(sun.target);
-const torch = new THREE.PointLight(0xff9a4a, 0, 20, 1.6); scene.add(torch);
+const torch = new THREE.PointLight(0xff9a4a, 0, 30, 1.4); scene.add(torch);
 
 // Paletten (Tag, Sonnenuntergang, Nacht)
 const PAL = [
   { top: "#3d94f5", bot: "#cfe6ff", fog: "#cde4f8", hs: "#dff0ff", hg: "#53694a", hi: 1.0, sun: "#fff0cc", si: 2.6, torch: 0, gnd: "#244a2e", sd: [-.5, .55, -.7] },
-  { top: "#4b2c7c", bot: "#ff9858", fog: "#e89c78", hs: "#ffd2a8", hg: "#4d3040", hi: .9, sun: "#ff9a58", si: 2.1, torch: .6, gnd: "#2d2a2a", sd: [-.6, .25, -.75] },
-  { top: "#04061f", bot: "#3b2c82", fog: "#2b2260", hs: "#7f8fff", hg: "#1c1838", hi: .8, sun: "#9db3ff", si: 1.3, torch: 1.6, gnd: "#10142a", sd: [-.4, .6, -.6] }];
+  { top: "#4b2c7c", bot: "#ff9858", fog: "#e89c78", hs: "#ffd2a8", hg: "#6a4a58", hi: 1.1, sun: "#ff9a58", si: 2.1, torch: .6, gnd: "#2d2a2a", sd: [-.6, .25, -.75] },
+  { top: "#0e1650", bot: "#6a58b8", fog: "#54489a", hs: "#aab8ff", hg: "#3a3470", hi: 1.55, sun: "#c4d2ff", si: 2.4, torch: 2.6, gnd: "#1a2048", sd: [-.4, .6, -.6] }];
 const _c1 = new THREE.Color(), _c2 = new THREE.Color();
 const PALC = PAL.map(p => ({ top: new THREE.Color(p.top), bot: new THREE.Color(p.bot), fog: new THREE.Color(p.fog), hs: new THREE.Color(p.hs), hg: new THREE.Color(p.hg), sun: new THREE.Color(p.sun), gnd: new THREE.Color(p.gnd) }));
 let palK = -1;
@@ -533,17 +565,17 @@ const S = { mode: "title", t: 0, paused: false }; const LOG = [];
 let P = null, bubble = null, toastT = 0, shakeT = 0, camAng = 0, modelYaw = 0, camShake = 0;
 function newP() { return { leg: 0, s: 0, x: 0, lane: 0, y: 0, vy: 0, grounded: true, falling: false, slideT: 0, jumpBuf: 0, slideBuf: 0, turnPend: null, dist: 0, coins: 0, v: 12, ph: 0, inv: 0, stumbleT: 0, rage: 0, magnet: 0, slow: 0, ballD: 15, Tb: 0, dead: false, deadT: 0, turns: 0, vodka: 0, idleT: 5, mile: 250, recShown: false, t: 0, speakT: 0, tick: 0, landT: 0 }; }
 P = newP();
-function say(arr, pri = 1, dur = 2.2) { if (bubble && bubble.t < bubble.dur && bubble.pri > pri) return; const txt = typeof arr === "string" ? arr : pick(arr); bubble = { txt, t: 0, dur, pri }; const el = $("bubble"); el.textContent = txt; el.style.display = "block"; }
+function say(arr, pri = 1, dur = 2.2) { if (bubble && bubble.t < bubble.dur && bubble.pri > pri) return; const txt = typeof arr === "string" ? arr : pick(arr); dur = Math.max(dur, txt.length * .075 + .7); bubble = { txt, t: 0, dur, pri }; speak(txt, pri); const el = $("bubble"); el.textContent = txt; el.style.display = "block"; }
 function toast(t) { const el = $("toast"); el.textContent = t; el.style.display = "block"; toastT = 2.2; }
 
 function ensureModels() { if (!ADR) { ADR = buildAdrian(); scene.add(ADR.root); ADR.setSkin(SAVE.skin); } if (!BALL) { BALL = buildBall(); scene.add(BALL.g); } }
 function placeStart(titleMode) {
   resetWorld(); P = newP(); ensureModels(); ensureLegs(); P.s = titleMode ? 8 : 0; P.Tb = P.s - 15; P.ballD = 15; P.v = 12; modelYaw = 0; camAng = 0; ADR.a.a0 = 0;
 }
-function newRun() { placeStart(false); S.mode = "play"; showScreen(null); $("hud").style.display = "block"; $("mirror").style.display = "block"; $("ballbar").style.display = "flex"; applyPalette(0); palK = -1; applyPalette(0); say(L.start, 3, 2.8); $("hint").style.display = "block"; $("hint").innerHTML = "↑ skok &nbsp; ↓ ślizg &nbsp; ← → tor / zakręt"; setTimeout(() => { if (S.mode === "play" && P.t < 8) $("hint").style.display = "none"; }, 4200); ensureMissions(); }
+function newRun() { audio(); musicStart(); MUS.intens = 1; S.pause = false; $("pauseB").style.display = "block"; placeStart(false); S.mode = "play"; showScreen(null); $("hud").style.display = "block"; $("mirror").style.display = "block"; $("ballbar").style.display = "flex"; applyPalette(0); palK = -1; applyPalette(0); say(L.start, 3, 2.8); $("hint").style.display = "block"; $("hint").innerHTML = "↑ skok &nbsp; ↓ ślizg &nbsp; ← → tor / zakręt"; setTimeout(() => { if (S.mode === "play" && P.t < 8) $("hint").style.display = "none"; }, 4200); ensureMissions(); }
 
 function die() {
-  if (P.dead) return; P.dead = true; P.deadT = 0; SFX.die(); say(L.die, 6, 2.6); camShake = .8; burst(...legPosArr(), "#ff4d5e", 20, 5, 6, 14, 1);
+  if (P.dead) return; P.dead = true; P.deadT = 0; musicStop(); SFX.die(); say(L.die, 6, 2.6); camShake = .8; burst(...legPosArr(), "#ff4d5e", 20, 5, 6, 14, 1);
 }
 function legPosArr() { const v = legPos(curLeg(), P.s, P.x, P.y + 1, new THREE.Vector3()); return [v.x, v.y, v.z]; }
 function hurt(big, why) {
@@ -621,7 +653,7 @@ function stepPlay(dt0) {
   const Tp = L2.T0 + P.s; P.ballD = Tp - P.Tb; if (P.ballD > 18) { P.Tb = Tp - 18; P.ballD = 18; }
   if (P.ballD <= 7.6) die();
   // Texte, Meilensteine
-  P.idleT -= dt0; if (P.idleT <= 0) { if (!bubble) say(L.idle, 0, 2.6); P.idleT = rnd(6, 9); }
+  MUS.intens = P.ballD < 12 ? 3 : P.dist > 250 ? 2 : 1; P.idleT -= dt0; if (P.idleT <= 0) { if (!bubble) say(L.idle, 0, 2.6); P.idleT = rnd(6, 9); }
   if (P.ballD < 11.5 && R() < dt0 * .6) say(L.near, 2, 1.8);
   if (P.dist >= P.mile) { say(pick(L.mile).replace("{n}", P.mile), 2, 2.4); P.mile += 250; }
   if (!P.recShown && SAVE.best > 0 && P.dist > SAVE.best) { P.recShown = true; toast("NOWY REKORD!"); say(L.record, 4, 2.6); SFX.win(); }
@@ -630,7 +662,7 @@ function stepPlay(dt0) {
 }
 function bwp(Lg, b) { const v = legPos(Lg, (b.s0 + b.s1) / 2, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, new THREE.Vector3()); return [v.x, v.y, v.z]; }
 function showOver() {
-  S.mode = "over"; const m = Math.floor(P.dist), nr = m > (SAVE.best || 0); SAVE.runs++; SAVE.coins += P.coins; if (nr) SAVE.best = m; misAdd("best", m, true); save();
+  musicStop(); S.mode = "over"; $("pauseB").style.display = "none"; const m = Math.floor(P.dist), nr = m > (SAVE.best || 0); SAVE.runs++; SAVE.coins += P.coins; if (nr) SAVE.best = m; misAdd("best", m, true); save();
   $("oTitle").textContent = nr ? "NOWY REKORD!" : "Zgniotła cię!"; $("oTitle").style.color = nr ? "#ffd23a" : "#ff6b7a"; $("oDist").textContent = m + " m"; $("oCoins").textContent = P.coins; $("oBest").textContent = SAVE.best;
   $("hud").style.display = "none"; $("mirror").style.display = "none"; $("arrow").style.display = "none"; $("hint").style.display = "none"; $("vig").style.opacity = 0; $("bubble").style.display = "none"; setRumble(0); showScreen("over");
 }
@@ -639,7 +671,12 @@ function showOver() {
 //  KAMERA / SZENE AKTUALISIEREN
 // =====================================================================
 const _pp = new THREE.Vector3(), _cd = new THREE.Vector3(), _rc = new THREE.Vector3(), _tmp = new THREE.Vector3(), _bp = new THREE.Vector3();
-let spinT = 0;
+let spinT = 0, PEEK = null;
+function ensurePeek() {
+  if (PEEK) return; PEEK = buildBall(); const g = PEEK.g; g.rotation.y = Math.PI;
+  g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.renderOrder = 999; const m = o.material.clone(); m.depthTest = false; m.depthWrite = false; m.fog = false; o.material = m; } });
+  scene.add(cam); cam.add(g); g.visible = false;
+}
 function updateVisuals(dt) {
   ensureModels(); const Lg = curLeg(); const playing = S.mode === "play" || S.mode === "over";
   legPos(Lg, P.s, P.x, P.y, _pp);
@@ -669,6 +706,9 @@ function updateVisuals(dt) {
     cam2.position.set(_pp.x + _cd.x * 4.8, 2.3, _pp.z + _cd.z * 4.8); cam2.lookAt(_pp.x - _cd.x * 6.5, 1.5, _pp.z - _cd.z * 6.5);
   }
   sky.position.copy(cam.position); ground.position.x = _pp.x; ground.position.z = _pp.z;
+  // Kugel am unteren Bildrand: zeigt, wie nah sie ist
+  ensurePeek(); { const show = S.mode === "play" && !P.dead, k = show ? clamp(1 - (P.ballD - 7.6) / 12, 0, 1) : 0, e = k * k * (3 - 2 * k);
+    PEEK.g.visible = k > .02; if (PEEK.g.visible) { PEEK.g.position.set(Math.sin(S.t * 3.1) * .25 * k, lerp(-6.4, -3.9, e), -5); PEEK.g.scale.setScalar(lerp(.4, .62, e)); PEEK.sph.rotation.x -= P.v * dt / 3; PEEK.mouth.scale.y = .85 + .15 * Math.sin(S.t * 9); } }
   // Licht folgt
   sun.position.set(_pp.x + SUNV.x * 35, SUNV.y * 35 + 6, _pp.z + SUNV.z * 35); sun.target.position.copy(_pp); sun.target.updateMatrixWorld();
   torch.position.set(_pp.x, 2.8, _pp.z);
@@ -694,15 +734,15 @@ function updateVisuals(dt) {
 }
 function render() {
   renderer.shadowMap.needsUpdate = true; renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H); renderer.render(scene, cam);
-  if ((S.mode === "play") && !P.dead) { renderer.setScissorTest(true); renderer.setViewport(MIR.x, H - MIR.y - MIR.h, MIR.w, MIR.h); renderer.setScissor(MIR.x, H - MIR.y - MIR.h, MIR.w, MIR.h); renderer.render(scene, cam2); renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H); }
+  if ((S.mode === "play") && !P.dead) { renderer.setScissorTest(true); renderer.setViewport(MIR.x, H - MIR.y - MIR.h, MIR.w, MIR.h); renderer.setScissor(MIR.x, H - MIR.y - MIR.h, MIR.w, MIR.h); const pv = PEEK && PEEK.g.visible; if (pv) PEEK.g.visible = false; renderer.render(scene, cam2); if (pv) PEEK.g.visible = true; renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H); }
   $("mirror").style.display = (S.mode === "play" && !P.dead) ? "block" : "none";
 }
 
 // =====================================================================
 //  MENÜS
 // =====================================================================
-function showScreen(id) { for (const s of ["title", "shop", "mis", "over"]) $(s).style.display = s === id ? "flex" : "none"; }
-function goTitle() { placeStart(true); S.mode = "title"; $("hud").style.display = "none"; $("mirror").style.display = "none"; $("arrow").style.display = "none"; $("vig").style.opacity = 0; $("bubble").style.display = "none"; $("hint").style.display = "none"; setRumble(0); $("tbest").textContent = SAVE.best || 0; $("tcoins").textContent = SAVE.coins; showScreen("title"); }
+function showScreen(id) { for (const s of ["title", "shop", "mis", "over", "pauseS"]) $(s).style.display = s === id ? "flex" : "none"; }
+function goTitle() { musicStop(); if (ac) { musicStart(); MUS.intens = 0; } S.pause = false; $("pauseB").style.display = "none"; placeStart(true); S.mode = "title"; $("hud").style.display = "none"; $("mirror").style.display = "none"; $("arrow").style.display = "none"; $("vig").style.opacity = 0; $("bubble").style.display = "none"; $("hint").style.display = "none"; setRumble(0); $("tbest").textContent = SAVE.best || 0; $("tcoins").textContent = SAVE.coins; showScreen("title"); }
 function renderShop() {
   $("scoins").textContent = SAVE.coins; const box = $("cards"); box.innerHTML = "";
   SKINS.forEach((sk, i) => { const own = SAVE.owned.includes(i), sel = SAVE.skin === i; const d = document.createElement("div"); d.className = "card" + (sel ? " sel" : ""); const c = document.createElement("canvas"); c.width = 220; c.height = 110; const x = c.getContext("2d"); x.drawImage(shirtCanvas(i), 256, 0, 512, 512, 0, 0, 220, 110 * 2.2 / 1); d.appendChild(c); const t = document.createElement("div"); t.style.marginTop = "6px"; t.textContent = sk.name; d.appendChild(t); const p = document.createElement("div"); p.style.color = sel ? "#6bff9a" : own ? "#fff" : "#ffd23a"; p.textContent = sel ? "Założona" : own ? "Kliknij" : sk.cost + " monet"; d.appendChild(p);
@@ -713,8 +753,11 @@ $("bGo").onclick = () => { audio(); newRun(); };
 $("bShop").onclick = () => { renderShop(); showScreen("shop"); }; $("bShop2").onclick = () => { goTitle(); renderShop(); showScreen("shop"); };
 $("bShopBack").onclick = () => { goTitle(); }; $("bMis").onclick = () => { renderMis(); showScreen("mis"); }; $("bMisBack").onclick = () => { goTitle(); };
 $("bAgain").onclick = () => { audio(); newRun(); }; $("bMenu").onclick = () => { goTitle(); };
-window.pjBack = function () { if (S.mode !== "title") { goTitle(); return true; } return false; };
-document.addEventListener("visibilitychange", () => { S.paused = document.hidden; });
+function setPause(on) { if (on && (S.mode !== "play" || P.dead)) return; S.pause = on; if (on) musicStop(); else musicStart(); showScreen(on ? "pauseS" : null); if (on) setRumble(0); pt = null; last = performance.now(); }
+$("pauseB").onclick = () => setPause(true); $("bResume").onclick = () => { audio(); setPause(false); }; $("bQuit").onclick = () => { S.pause = false; goTitle(); };
+window.pjBack = function () { if (S.mode === "play" && !S.pause && !P.dead) { setPause(true); return true; } if (S.mode !== "title") { S.pause = false; goTitle(); return true; } return false; };
+document.addEventListener("visibilitychange", () => { S.paused = document.hidden; if (document.hidden) setPause(true); });
+addEventListener("keydown", e => { if ((e.code === "KeyP" || e.code === "Escape") && (S.mode === "play" || S.pause)) setPause(!S.pause); });
 
 // =====================================================================
 //  SCHLEIFE
@@ -724,8 +767,8 @@ function update(dt) {
   updParts(dt); updateVisuals(dt);
 }
 let last = performance.now(), acc = 0;
-function frame(now) { requestAnimationFrame(frame); if (S.paused) { last = now; return; } acc += Math.min(.1, (now - last) / 1000); last = now; let n = 0; while (acc >= 1 / 60 && n < 5) { update(1 / 60); acc -= 1 / 60; n++; } render(); }
+function frame(now) { requestAnimationFrame(frame); if (S.paused || S.pause) { last = now; return; } acc += Math.min(.1, (now - last) / 1000); last = now; let n = 0; while (acc >= 1 / 60 && n < 5) { update(1 / 60); acc -= 1 / 60; n++; } render(); }
 goTitle(); showScreen("title");
 requestAnimationFrame(frame);
-window.__ad3 = { LOG, get P() { return P; }, legs, S, swipe, newRun, goTitle, update, render, curLeg, hasFloor, SAVE, LW, WID, seed(s) { seedv = s >>> 0; }, vAt, shirtCanvas, get ADR() { return ADR; }, get BALL() { return BALL; }, get cam() { return cam; }, scene, SKINS };
+window.__ad3 = { setPause, LOG, get P() { return P; }, legs, S, swipe, newRun, goTitle, update, render, curLeg, hasFloor, SAVE, LW, WID, seed(s) { seedv = s >>> 0; }, vAt, shirtCanvas, get ADR() { return ADR; }, get BALL() { return BALL; }, get cam() { return cam; }, scene, SKINS };
 </script></body></html>
