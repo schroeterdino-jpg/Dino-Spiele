@@ -70,7 +70,7 @@ function toast(t) { toastT = { t: 0, txt: t }; }
 const mixc = (a, b, k) => { const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16); const m = (s) => Math.round(((pa >> s) & 255) * (1 - k) + ((pb >> s) & 255) * k); return "rgb(" + m(16) + "," + m(8) + "," + m(0) + ")"; };
 
 function newRun() {
-  G = { t: 0, dist: 0, v: 250, y: FL - DH, vy: 0, g: 1, grounded: true, cd: 0, glide: .5, obs: [], coins: [], cursor: W + 40, got: 0, flips: 0, near: 0, combo: 0, comboT: 0, score: 0, bonus: 0, dead: 0, over: false, world: 0, wtoast: -1, lastWorld: 0, recShown: false, newRec: false, hold: false, step: 0, flagX: null };
+  G = { t: 0, dist: 0, v: 250, y: FL - DH, vy: 0, g: 1, grounded: true, cd: 0, glide: 1, obs: [], coins: [], cursor: W + 40, got: 0, flips: 0, near: 0, combo: 0, comboT: 0, score: 0, bonus: 0, dead: 0, over: false, world: 0, wtoast: -1, lastWorld: 0, recShown: false, newRec: false, hold: false, step: 0, flagX: null };
   FX = []; S.state = "play"; ensureMissions();
   G.recM = SAVE.best || 0;
 }
@@ -134,10 +134,10 @@ function update(dt) {
   // Physik
   G.cd -= dt; G.comboT -= dt; if (G.comboT <= 0) G.combo = 0;
   const gl = G.hold && !G.grounded && G.glide > 0; if (gl) G.glide -= dt;
-  G.vy += G.g * 1750 * (gl ? .22 : 1) * dt; G.vy = clamp(G.vy, -760, 760); G.y += G.vy * dt;
+  G.vy += G.g * 1750 * (gl ? .04 : 1) * dt; if (gl) G.vy *= Math.max(0, 1 - 7 * dt); G.vy = clamp(G.vy, -760, 760); G.y += G.vy * dt;
   const cxp = PX + DW / 2, was = G.grounded; G.grounded = false;
-  if (G.g > 0 && G.y + DH >= FL && !gapAt("f", cxp)) { if (!was && G.vy > 300) { SFX.land(); for (let i = 0; i < 6; i++) FX.push({ x: cxp, y: FL, vx: rnd(-90, 90), vy: rnd(-90, -20), life: .35, t: 0, c: "#fff6", s: 3 }); } G.y = FL - DH; G.vy = 0; G.grounded = true; G.glide = .5; }
-  if (G.g < 0 && G.y <= CE && !gapAt("c", cxp)) { if (!was && G.vy < -300) SFX.land(); G.y = CE; G.vy = 0; G.grounded = true; G.glide = .5; }
+  if (G.g > 0 && G.y + DH >= FL && !gapAt("f", cxp)) { if (!was && G.vy > 300) { SFX.land(); for (let i = 0; i < 6; i++) FX.push({ x: cxp, y: FL, vx: rnd(-90, 90), vy: rnd(-90, -20), life: .35, t: 0, c: "#fff6", s: 3 }); } G.y = FL - DH; G.vy = 0; G.grounded = true; G.glide = 1; }
+  if (G.g < 0 && G.y <= CE && !gapAt("c", cxp)) { if (!was && G.vy < -300) SFX.land(); G.y = CE; G.vy = 0; G.grounded = true; G.glide = 1; }
   if (G.y > H + 30 || G.y < -DH - 30) die("pit");
   // Spuren
   if (G.step > .03) { G.step = 0; FX.push({ x: PX + 4, y: G.y + DH / 2, vx: -G.v * .5, vy: 0, life: .35, t: 0, c: SKINS[SAVE.skin].body + "55", s: 5 }); }
@@ -212,9 +212,9 @@ function drawPlay() {
   const m = Math.floor(G.dist); txt(m + " m", 16, 30, 24, "#fff", "left"); cx.fillStyle = "#ffd23a"; cx.beginPath(); cx.arc(24, 52, 8, 0, TAU); cx.fill(); txt(String(G.got), 40, 58, 18, "#fff", "left", 4);
   if (G.combo > 1) txt("Combo x" + G.combo, 16, 82, 16, "#ffe14d", "left", 4);
   if (G.recM > 0) { const k = clamp(G.dist / G.recM, 0, 1); cx.fillStyle = "rgba(0,0,0,.35)"; rr(W / 2 - 80, 12, 160, 8, 4); cx.fill(); cx.fillStyle = k >= 1 ? "#ffd23a" : "#6bff9a"; rr(W / 2 - 80, 12, 160 * k, 8, 4); cx.fill(); }
-  if (G.glide < .5 && G.hold && !G.grounded) { cx.fillStyle = "rgba(255,255,255,.5)"; cx.fillRect(PX - 4, G.y - 10 * G.g, 38 * (G.glide / .5), 3); }
+  if (G.glide < 1 && !G.grounded) { cx.fillStyle = "rgba(0,0,0,.3)"; cx.fillRect(PX - 4, G.y + (G.g > 0 ? DH + 6 : -9), 38, 4); cx.fillStyle = G.glide > .25 ? "#7ad8ff" : "#ff7a7a"; cx.fillRect(PX - 4, G.y + (G.g > 0 ? DH + 6 : -9), 38 * clamp(G.glide, 0, 1), 4); }
   if (flash > 0) { cx.fillStyle = "rgba(255,255,255," + Math.min(.35, flash) + ")"; cx.fillRect(0, 0, W, H); }
-  if (G.t < 3.5 && SAVE.runs < 3) txt("TIPPEN = Schwerkraft drehen · HALTEN = schweben", W / 2, H / 2 + 6, 17, "#fff", "center", 4);
+  if (G.t < 3.5 && SAVE.runs < 3) txt("TIPPEN = Schwerkraft drehen · HALTEN = in der Luft schweben", W / 2, H / 2 + 6, 17, "#fff", "center", 4);
 }
 function btn(x, y, w, h, label, col, fn, fs = 18) { hot.push({ x, y, w, h, fn }); const g = cx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, col + "cc"); g.addColorStop(1, col + "55"); cx.fillStyle = g; cx.strokeStyle = col; cx.lineWidth = 2.5; rr(x, y, w, h, 12); cx.fill(); cx.stroke(); cx.fillStyle = "rgba(255,255,255,.2)"; rr(x + 3, y + 3, w - 6, h * .38, 9); cx.fill(); txt(label, x + w / 2, y + h / 2 + fs * .35, fs, "#fff", "center", 3); }
 let hot = [];
