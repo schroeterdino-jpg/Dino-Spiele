@@ -771,4 +771,8 @@ function frame(now) { requestAnimationFrame(frame); if (S.paused || S.pause) { l
 goTitle(); showScreen("title");
 requestAnimationFrame(frame);
 window.__ad3 = { setPause, LOG, get P() { return P; }, legs, S, swipe, newRun, goTitle, update, render, curLeg, hasFloor, SAVE, LW, WID, seed(s) { seedv = s >>> 0; }, vAt, shirtCanvas, get ADR() { return ADR; }, get BALL() { return BALL; }, get cam() { return cam; }, scene, SKINS };
+(function(){function sa(on){try{if(typeof ac!=="undefined"&&ac){if(on)ac.resume();else ac.suspend();}}catch(e){}}
+document.addEventListener("visibilitychange",function(){sa(!document.hidden);});
+window.addEventListener("pagehide",function(){try{if(typeof ac!=="undefined"&&ac)ac.close();}catch(e){}});
+window.pjPause=function(){sa(false);};window.pjResume=function(){sa(true);};})();
 </script></body></html>

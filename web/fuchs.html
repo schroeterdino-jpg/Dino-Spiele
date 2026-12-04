@@ -426,7 +426,7 @@ function setPal(ph) {
 // ---------- Level erzeugen (deterministisch pro Level)
 function genLevel(n) {
   seedv = (n * 7919 + 13) >>> 0; const d = n, len = 150 + 40 * d;
-  const sp = { n, len, plats: [], rafts: [], crates: [], fruits: [], enemies: [], spikes: [], sweeps: [], cps: [] };
+  const sp = { n, len, plats: [], rafts: [], crates: [], fruits: [], enemies: [], spikes: [], sweeps: [], plants: [], cps: [] };
   let z = 6;
   const floor = (l, y = 0) => { sp.plats.push({ x0: -PWH, x1: PWH, zn: z, zf: z - l, y, type: "f" }); };
   const crate = (x, zz, y, type) => sp.crates.push({ x, z: zz, y, type, alive: true });
@@ -444,10 +444,11 @@ function genLevel(n) {
     spikes(l = 14) { floor(l); const rows = 1 + (d > 2 ? 1 : 0); for (let i = 0; i < rows; i++) { const zz = z - 4 - i * 5; for (let j = 0; j < 3; j++) sp.spikes.push({ x: -2.3 + j * 2.3, z: zz, w: 1.8, dp: 1.4, per: 2.4, on: 1.3, ph: j * .8 + i * .4 }); fline(0, zz - 2.2, 2, .75, 1.0); } crate(rnd(-2.5, 2.5), z - 1.8, 0, "n"); z -= l; },
     sweep(l = 14) { floor(l); sp.sweeps.push({ x: 0, z: z - l / 2, hl: 2.7, sp: (1.3 + .15 * d) * (R() < .5 ? 1 : -1) }); fline(-2.6, z - 2, 4, .75, 1.4); fline(2.6, z - l + 2, 4, .75, -1.4); z -= l; },
     steps() { floor(2); z -= 2; for (let i = 0; i < 3; i++) { const y = [1, 2, 1][i]; sp.plats.push({ x0: -PWH, x1: PWH, zn: z, zf: z - 3.5, y, type: "f" }); if (i < 2) crate(rnd(-2, 2), z - 1.7, y, "n"); fline(rnd(-1.5, 1.5), z - .8, 3, y + .75, 1.0); z -= 3.5; } },
+    plants(l = 18) { floor(l); const k = 2 + (d > 2 ? 1 : 0); for (let i = 0; i < k; i++) { const zz = z - 4.5 - i * 4.2; sp.plants.push({ x: (i % 2 ? 1 : -1) * rnd(1.5, 2.1), z: zz, per: 3, ph: rnd(0, 3), alive: true, a: 1 }); fline(0, zz - 1.5, 2, .75, 1.2); } crate(rnd(-1, 1), z - 2, 0, "n"); z -= l; },
     check() { floor(6); crate(0, z - 3, 0, "c"); sp.cps.push(z - 3); z -= 6; }
   };
   floor(20); fline(0, z - 3, 8, .75, 1.6); crate(-2, z - 10, 0, "n"); crate(2, z - 12, 0, "n"); z -= 20;
-  const pool = ["run", "rows", "enemies", "pit"]; if (d >= 2) pool.push("bridge", "stones", "spikes"); if (d >= 3) pool.push("rafts", "sweep", "steps");
+  const pool = ["run", "rows", "enemies", "pit", "plants", "plants"]; if (d >= 2) pool.push("bridge", "stones", "spikes"); if (d >= 3) pool.push("rafts", "sweep", "steps");
   const gaps = ["pit", "bridge", "rafts", "stones"]; let prev = "run", cpDone = false;
   while (z > -len + 14) {
     if (!cpDone && z < -len / 2) { S.check(); cpDone = true; prev = "check"; continue; }
@@ -520,6 +521,13 @@ function buildLevel(sp) {
   for (const f of sp.fruits) { const g = new THREE.Group(); const m = new THREE.Mesh(G_.coin, MAT.fruit); g.add(m); const lf = new THREE.Mesh(new THREE.ConeGeometry(.08, .2, 5), new THREE.MeshStandardMaterial({ color: 0x3fc04a, emissive: 0x104a14, emissiveIntensity: .5 })); lf.position.y = .32; g.add(lf); lf.userData.own = true; g.position.set(f.x, f.y, f.z); grp.add(g); f.g = g; }
   for (const e of sp.enemies) { const b = buildBall(); b.g.scale.setScalar(.14); b.g.rotation.y = Math.PI; b.g.traverse(o => { if (o.isMesh) o.userData.own = true; }); e.b = b; grp.add(b.g); }
   const sm = new THREE.MeshStandardMaterial({ color: 0xd8dde8, metalness: .3, roughness: .35 });
+  for (const p of sp.plants) { const g = new THREE.Group(); g.position.set(p.x, 0, p.z); const gm = new THREE.MeshStandardMaterial({ color: 0x2f9a2a, roughness: .7, side: THREE.DoubleSide, flatShading: true }), rm = new THREE.MeshStandardMaterial({ color: 0xd01830, roughness: .6, side: THREE.DoubleSide, emissive: 0x500010 }), tm = new THREE.MeshStandardMaterial({ color: 0xfff3d0, roughness: .5 });
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(.14, .22, 1.1, 8), gm); stem.position.y = .55; g.add(stem); const pot = new THREE.Mesh(new THREE.CylinderGeometry(.5, .6, .3, 10), MAT.stone); pot.position.y = .12; g.add(pot);
+    const head = new THREE.Group(); head.position.y = 1.15; head.rotation.y = Math.PI; g.add(head);
+    const mk = (flip) => { const piv = new THREE.Group(); piv.position.z = .6; const jg = new THREE.Group(); jg.position.z = -.6; const sh = new THREE.Mesh(new THREE.SphereGeometry(.72, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), gm); sh.scale.set(1, .85, .95); const inn = new THREE.Mesh(new THREE.SphereGeometry(.64, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), rm); inn.scale.set(1, .8, .9); jg.add(sh, inn);
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; const t = new THREE.Mesh(new THREE.ConeGeometry(.07, .26, 5), tm); t.position.set(Math.sin(a) * .62, .02, Math.cos(a) * .58); jg.add(t); }
+      piv.add(jg); if (flip) jg.rotation.x = Math.PI; head.add(piv); return piv; };
+    p.top = mk(false); p.bot = mk(true); p.head = head; p.g = g; g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData.own = true; } }); grp.add(g); }
   for (const s of sp.spikes) { const g = new THREE.Group(); g.position.set(s.x, 0, s.z); const base = new THREE.Mesh(G_.box, MAT.steel); base.scale.set(s.w, .12, s.dp); base.position.y = .06; g.add(base); const cones = new THREE.Group(); for (let i = 0; i < 6; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(.15, .8, 6), sm); c.position.set(-s.w / 2 + .3 + (i % 3) * .6 * (s.w / 1.8), .4, (i < 3 ? -.3 : .3)); c.castShadow = true; c.userData.own = true; cones.add(c); } g.add(cones); s.cones = cones; grp.add(g); }
   for (const w of sp.sweeps) { const g = new THREE.Group(); g.position.set(w.x, 0, w.z); const pole = new THREE.Mesh(G_.cyl, MAT.steel); pole.scale.set(.2, 1.3, .2); pole.position.y = .65; g.add(pole); const bar = new THREE.Group(); bar.position.y = .4; for (let i = 0; i < 9; i++) { const seg = new THREE.Mesh(G_.box, new THREE.MeshStandardMaterial({ color: i % 2 ? 0xd4213d : 0xf4f0e0, roughness: .6 })); seg.scale.set(w.hl * 2 / 9, .26, .3); seg.position.x = -w.hl + (i + .5) * (w.hl * 2 / 9); seg.castShadow = true; bar.add(seg); } g.add(bar); w.bar = bar; grp.add(g); }
   const rm = new THREE.MeshStandardMaterial({ map: TEX.wood, roughness: .85 });
@@ -529,6 +537,11 @@ function buildLevel(sp) {
 
 // ---------- Zustand
 const S = { mode: "title", t: 0, pause: false, lvl: 1, cur: 1 };
+
+// Wirbel-Effekt (schnell drehende Luftstreifen)
+const WHIRL = (() => { const cv = document.createElement("canvas"); cv.width = 256; cv.height = 64; const x = cv.getContext("2d"); x.clearRect(0, 0, 256, 64); for (let i = 0; i < 4; i++) { const g = x.createLinearGradient(i * 64, 0, i * 64 + 52, 0); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.7, "rgba(255,255,255,.85)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(i * 64, 10, 52, 44); }
+  const tx = new THREE.CanvasTexture(cv); tx.wrapS = THREE.RepeatWrapping; const g = new THREE.Group(); const m = new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false });
+  const a = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.0, 1.1, 24, 1, true), m), b = new THREE.Mesh(new THREE.CylinderGeometry(1.1, .8, .9, 24, 1, true), m); a.position.y = .55; b.position.y = 1.35; b.rotation.y = 1; g.add(a, b); g.visible = false; scene.add(g); return { g, a, b }; })();
 const P = { x: 0, y: 0, z: 2, vy: 0, vx: 0, vz: 0, yaw: 0, grounded: true, coy: 0, jbuf: 0, spinT: 0, spinCd: 0, inv: 0, hearts: 3, fruits: 0, crates: 0, ph: 0, cpZ: 2, cpY: 0, talk: 0, hold: false, kz: 0, prevHearts: 3, sa: 0, won: false, dead: false, deadT: 0, nextHeart: 50 };
 const STK = { x: 0, y: 0 }; const keys = { l: 0, r: 0, u: 0, d: 0 };
 let ADR = null, camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
@@ -552,7 +565,7 @@ addEventListener("pointermove", e => { if (e.pointerId !== stkId) return; let dx
 const endStk = e => { if (e.pointerId !== stkId) return; stkId = null; STK.x = STK.y = 0; $("stk").style.display = "none"; };
 addEventListener("pointerup", endStk); addEventListener("pointercancel", endStk);
 function pressJump() { P.jbuf = .14; P.hold = true; } function releaseJump() { P.hold = false; }
-function pressSpin() { if (S.mode === "play" && !S.pause && !P.dead && P.spinCd <= 0) { P.spinT = .5; P.spinCd = .65; tone(500, .3, "sawtooth", .05, 500); if (R() < .5) say(L.spin, 1); burst(P.x, P.y + .6, P.z, 0x9affb0, 10, 3, 1, 4, .4, 1.1); } }
+function pressSpin() { if (S.mode === "play" && !S.pause && !P.dead && P.spinCd <= 0) { P.spinT = .6; P.spinCd = .7; tone(500, .3, "sawtooth", .05, 500); if (R() < .5) say(L.spin, 1); burst(P.x, P.y + .6, P.z, 0x9affb0, 10, 3, 1, 4, .4, 1.1); } }
 for (const [id, dn, up] of [["bJump", pressJump, releaseJump], ["bSpin", pressSpin, () => { }]]) { const b = $(id); b.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); dn(); }); b.addEventListener("pointerup", e => { e.stopPropagation(); up(); }); b.addEventListener("pointercancel", up); b.addEventListener("pointerleave", up); }
 addEventListener("keydown", e => { const k = e.key; if (k === "ArrowLeft" || k === "a" || k === "A") keys.l = 1; if (k === "ArrowRight" || k === "d" || k === "D") keys.r = 1; if (k === "ArrowUp" || k === "w" || k === "W") keys.u = 1; if (k === "ArrowDown" || k === "s" || k === "S") keys.d = 1; if (k === " ") { if (!e.repeat) pressJump(); } if (k === "Shift" || k === "j" || k === "J") pressSpin(); if (k === "p" || k === "P" || k === "Escape") { if (S.mode === "play") setPause(!S.pause); } });
 addEventListener("keyup", e => { const k = e.key; if (k === "ArrowLeft" || k === "a" || k === "A") keys.l = 0; if (k === "ArrowRight" || k === "d" || k === "D") keys.r = 0; if (k === "ArrowUp" || k === "w" || k === "W") keys.u = 0; if (k === "ArrowDown" || k === "s" || k === "S") keys.d = 0; if (k === " ") releaseJump(); });
@@ -617,11 +630,14 @@ function stepPlay(dt) {
   if (P.spinT > 0) {
     for (const c of SP.crates) { if (!c.alive || c.type === "b") continue; const dx = c.x - P.x, dz = c.z - P.z; if (dx * dx + dz * dz < 2.4 * 2.4 * .6 && P.y < c.y + 1.9 && P.y + 1.8 > c.y) smash(c, "spin"); }
     for (const e of SP.enemies) if (e.alive) { const dx = e.x - P.x, dz = e.z - P.z; if (dx * dx + dz * dz < 2.1 * 2.1 && Math.abs(P.y - e.y) < 1.8) killEnemy(e); }
+    for (const p of SP.plants) if (p.alive) { const dx = p.x - P.x, dz = p.z - P.z; if (dx * dx + dz * dz < 2.0 * 2.0 && P.y < 1.8) { p.alive = false; p.g.visible = false; burst(p.x, 1, p.z, 0x3fcf3a, 16, 4, 4, 12, .6, 1.2); burst(p.x, 1.2, p.z, 0xd01830, 8, 3, 4, 12, .5, 1); tone(420, .25, "square", .08, -300); } }
   }
   // Früchte
   for (const f of SP.fruits) { if (f.got) continue; const dx = f.x - P.x, dz = f.z - P.z, dy = f.y - (P.y + .7); if (dx * dx + dz * dz < 1.0 && Math.abs(dy) < 1.1) { f.got = true; f.g.visible = false; P.fruits++; tone(900, .06, "triangle", .06); burst(f.x, f.y, f.z, 0xffb24a, 3, 1.5, 2, 8, .35, .8); if (P.fruits % 12 === 0) say(L.fruit, 1); checkFruitLife(); updHud(); } }
   // Gegner
   for (const e of SP.enemies) { if (!e.alive) continue; e.x = e.bx + Math.sin(t * e.sp + e.ph) * e.amp; const dx = e.x - P.x, dz = e.z - P.z; if (dx * dx + dz * dz < .85 * .85 && Math.abs(P.y - e.y) < 1.1) { if (P.vy < -1 && P.y > e.y + .45) { killEnemy(e); P.vy = 8.5; P.grounded = false; } else hurt("enemy"); } }
+  // Fleischfresser-Pflanzen
+  for (const p of SP.plants) { if (!p.alive) continue; const ph = (t + p.ph) % p.per; let a; if (ph < 1.7) a = 1; else if (ph < 1.95) a = 1 - (ph - 1.7) / .25; else if (ph < 2.6) a = 0; else a = (ph - 2.6) / .4; p.a = a; const dx = p.x - P.x, dz = p.z - P.z; if (a < .75 && dx * dx + dz * dz < 1.15 * 1.15 && P.y < 1.7) hurt("plant"); }
   // Stachel-Platten
   for (const s of SP.spikes) { const ph = (t + s.ph) % s.per; s.on_ = ph < s.on; s.tele = !s.on_ && ph > s.per - .4; if (s.on_ && Math.abs(P.x - s.x) < s.w / 2 + .15 && Math.abs(P.z - s.z) < s.dp / 2 + .15 && P.y < .55) hurt("spike"); }
   // Dreh-Balken
@@ -641,15 +657,17 @@ function updateVisuals(dt) {
     for (const f of SP.fruits) if (!f.got) { f.g.rotation.y = t * 3 + f.z; f.g.position.y = f.y + Math.sin(t * 3 + f.z * 2) * .06; }
     for (const e of SP.enemies) if (e.alive) { e.b.g.position.set(e.x, e.y + .42 + Math.abs(Math.sin(t * 6 + e.ph)) * .08, e.z); e.b.g.rotation.y = Math.PI + Math.sin(t * 3 + e.ph) * .4; e.b.mouth.scale.y = .85 + Math.abs(Math.sin(t * 9 + e.ph)) * .5; }
     for (const s of SP.spikes) { const k = s.on_ ? 1 : s.tele ? .35 + Math.sin(t * 40) * .08 : .06; s.cones.scale.y = damp(s.cones.scale.y || .06, k, 40, dt); }
+    for (const p of SP.plants) if (p.alive) { p.top.rotation.x = .08 + p.a * 1.0; p.bot.rotation.x = -(.08 + p.a * .35); p.head.rotation.y = Math.PI + Math.sin(t * 1.7 + p.ph) * .25; p.head.position.y = 1.15 + (p.a < .2 ? -.05 : Math.sin(t * 3 + p.ph) * .05); }
     for (const w of SP.sweeps) w.bar.rotation.y = -t * w.sp;
     for (const r of SP.rafts) r.g.position.set((r.x0 + r.x1) / 2, r.y, r.zc + Math.sin(t * r.sp + r.ph) * r.amp);
   }
-  const pitchSpin = P.spinT > 0 ? (1 - P.spinT / .5) * Math.PI * 4 : 0;
+  if (P.spinT > 0) { const k = Math.min(1, P.spinT / .6 * 5, (.6 - P.spinT) * 12 + .2); WHIRL.g.visible = true; WHIRL.g.position.set(P.x, P.y, P.z); WHIRL.g.scale.set(k, 1, k); WHIRL.a.rotation.y += dt * 38; WHIRL.b.rotation.y -= dt * 46; } else WHIRL.g.visible = false;
+  const pitchSpin = P.spinT > 0 ? (1 - P.spinT / .6) * Math.PI * 8 : 0;
   A.root.position.set(P.x, P.y, P.z); A.root.rotation.y = P.yaw + pitchSpin;
   const moving = Math.hypot(P.vx, P.vz) > .5;
   if (S.mode === "title") P.ph += dt * 9;
   poseAdrian(A, { ph: P.ph, air: !P.grounded, slide: 0, stumble: P.inv > 1.2 ? 1 : 0, speak: P.talk > 0 ? 1 : 0, rage: 0, t, mode: S.mode === "title" ? "idle" : "run", stand: S.mode !== "title" && P.grounded && !moving && P.spinT <= 0 }, dt);
-  for (const [i, sx] of [[0, -1], [1, 1]]) A.arms[i].sh.rotation.z = damp(A.arms[i].sh.rotation.z, P.spinT > 0 ? sx * 1.5 : sx * .1, 30, dt);
+  for (const [i, sx] of [[0, -1], [1, 1]]) A.arms[i].sh.rotation.z = damp(A.arms[i].sh.rotation.z, P.spinT > 0 ? sx * 1.6 : sx * .1, 30, dt);
   A.root.visible = !(P.inv > 0 && !P.dead && Math.floor(t * 20) % 2 === 0);
   if (P.dead) { A.root.rotation.z = Math.min(1.4, P.deadT * 4); }
   else A.root.rotation.z = 0;
@@ -682,4 +700,8 @@ function frame(now) { requestAnimationFrame(frame); if (S.pause) { last = now; r
 S.lvl = Math.min(5, SAVEF.un); goTitle();
 requestAnimationFrame(frame);
 window.__fx = { S, P, STK, keys, update, render, newRun, goTitle, setPause, pressJump, releaseJump, pressSpin, get SP() { return SP; }, startLevel, cam, scene, SAVEF, groundAt };
+(function(){function sa(on){try{if(typeof ac!=="undefined"&&ac){if(on)ac.resume();else ac.suspend();}}catch(e){}}
+document.addEventListener("visibilitychange",function(){sa(!document.hidden);});
+window.addEventListener("pagehide",function(){try{if(typeof ac!=="undefined"&&ac)ac.close();}catch(e){}});
+window.pjPause=function(){sa(false);};window.pjResume=function(){sa(true);};})();
 </script></body></html>

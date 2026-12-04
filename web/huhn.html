@@ -187,5 +187,9 @@ let last = performance.now();
 function frame(t) { const dt = Math.min(.05, (t - last) / 1000); last = t; update(dt); render(); requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 window.__hj = { S, get birds() { return birds; }, start, update, render, AIM };
+(function(){function sa(on){try{if(typeof ac!=="undefined"&&ac){if(on)ac.resume();else ac.suspend();}}catch(e){}}
+document.addEventListener("visibilitychange",function(){sa(!document.hidden);});
+window.addEventListener("pagehide",function(){try{if(typeof ac!=="undefined"&&ac)ac.close();}catch(e){}});
+window.pjPause=function(){sa(false);};window.pjResume=function(){sa(true);};})();
 </script>
 </body></html>

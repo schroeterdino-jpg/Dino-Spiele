@@ -313,4 +313,8 @@ function frame(now) {
 requestAnimationFrame(frame);
 window.__dj = { S, P, get plats() { return plats; }, get enemies() { return enemies; }, get shots() { return shots; }, shoot, update, draw, newRun, goTitle, setPause, die };
 goTitle();
+(function(){function sa(on){try{if(typeof ac!=="undefined"&&ac){if(on)ac.resume();else ac.suspend();}}catch(e){}}
+document.addEventListener("visibilitychange",function(){sa(!document.hidden);});
+window.addEventListener("pagehide",function(){try{if(typeof ac!=="undefined"&&ac)ac.close();}catch(e){}});
+window.pjPause=function(){sa(false);};window.pjResume=function(){sa(true);};})();
 </script></body></html>

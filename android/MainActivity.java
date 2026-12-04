@@ -174,7 +174,7 @@ public class MainActivity extends Activity {
     };
 
     @Override
-    protected void onDestroy() { try { unregisterReceiver(fertig); } catch (Exception e) { } try { tts.shutdown(); } catch (Exception e) { } super.onDestroy(); }
+    protected void onDestroy() { try { unregisterReceiver(fertig); } catch (Exception e) { } try { tts.shutdown(); } catch (Exception e) { } try { web.loadUrl("about:blank"); web.destroy(); } catch (Exception e) { } super.onDestroy(); }
 
     private void vollbild() {
         if (Build.VERSION.SDK_INT >= 30) {
@@ -198,7 +198,7 @@ public class MainActivity extends Activity {
     protected void onPause() { super.onPause(); web.evaluateJavascript("window.pjPause&&pjPause()", null); web.onPause(); }
 
     @Override
-    protected void onResume() { super.onResume(); web.onResume(); }
+    protected void onResume() { super.onResume(); web.onResume(); web.evaluateJavascript("window.pjResume&&pjResume()", null); }
 
     @Override
     @SuppressWarnings("deprecation")

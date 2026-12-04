@@ -272,4 +272,8 @@ let last = performance.now(), acc = 0;
 function frame(now) { acc += Math.min(.1, (now - last) / 1000); last = now; while (acc >= 1 / 60) { update(1 / 60); acc -= 1 / 60; } render(); requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 window.__fd = { get G() { return G; }, S, newRun, update, flipNow, render, SAVE, laserState, sawY, gapAt, hitRect, seed(s) { seedv = s >>> 0; }, W: () => W, FL, CE, PX, DW, DH };
+(function(){function sa(on){try{if(typeof ac!=="undefined"&&ac){if(on)ac.resume();else ac.suspend();}}catch(e){}}
+document.addEventListener("visibilitychange",function(){sa(!document.hidden);});
+window.addEventListener("pagehide",function(){try{if(typeof ac!=="undefined"&&ac)ac.close();}catch(e){}});
+window.pjPause=function(){sa(false);};window.pjResume=function(){sa(true);};})();
 </script></body></html>
